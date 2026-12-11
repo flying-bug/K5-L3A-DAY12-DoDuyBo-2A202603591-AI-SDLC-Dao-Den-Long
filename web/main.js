@@ -195,13 +195,13 @@ function makePlayer() {
   const g = new THREE.Group();
   const inner = new THREE.Group(); // lean / bob happen here so the outer group stays on the sim position
   g.add(inner);
-  const skin = mat(0xe9c9a0), pants = mat(alt ? 0x2f56b8 : 0x3b3f6b), sandal = mat(alt ? 0xf2e3c4 : C.wood), shirt = mat(alt ? 0xffffff : C.shirt);
+  const skin = mat(0xe9c9a0), pants = mat(alt ? 0x2f6fe0 : 0x3b3f6b, alt ? { emissive: 0x0a1a3a } : {}), sandal = mat(alt ? 0x7a4a2a : C.wood), shirt = mat(alt ? 0xffffff : C.shirt, alt ? { emissive: 0x383838 } : {}); // the boy's white/blue are lifted a little so they read at night
   const scarfMat = alt ? mat(0xffffff) : mat(0xffffff, { map: scarfTexture() });
   const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.36, 0.42, 4, 10), shirt); body.position.y = 0.98;
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 12), skin); head.position.y = 1.55;
   let hat = new THREE.Mesh(new THREE.ConeGeometry(0.85, 0.55, 18), mat(C.sand)); hat.position.y = 1.95;
   if (alt) { // white-haired boy: a tuft of hair instead of the conical hat
-    const hairM = mat(0xf6f1e4);
+    const hairM = mat(0xfff6e2, { emissive: 0x4a4538 });
     hat = new THREE.Group(); hat.position.y = 1.62;
     const cap = new THREE.Mesh(new THREE.SphereGeometry(0.37, 14, 12), hairM); cap.scale.set(1, 0.95, 1.05); hat.add(cap);
     for (const [x, z, r] of [[-0.3, 0.1, 0.5], [0.3, 0.1, -0.5], [0, -0.32, 0], [0, 0.34, 0.2]]) { const t = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.32, 6), hairM); t.position.set(x, 0.08, z); t.rotation.z = r; hat.add(t); }
@@ -235,15 +235,15 @@ function makePlayer() {
   let pole, lamp;
   if (alt) { // no torch: a glowing heart orb floats above the raised hand
     pole = new THREE.Group();
-    lamp = new THREE.Group(); lamp.position.set(0.5, 1.75, 0.3);
-    lamp.add(new THREE.Mesh(heartGeo(0.34, 0.12), heartMat(0xff5c8a)), new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 12), glowMat(0xff9ab8, 0.35)));
+    lamp = new THREE.Group(); lamp.position.set(0.5, 1.22, 0.3); // held just above the hand, spins in animatePlayer
+    lamp.add(new THREE.Mesh(heartGeo(0.34, 0.2), heartMat(0xff5c8a)), new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 12), glowMat(0xff9ab8, 0.35)));
   } else {
     pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.5, 6), mat(C.wood)); pole.position.set(0.5, 1.3, 0.25);
     lamp = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 12), basic(C.lamp)); lamp.position.set(0.5, 2.1, 0.25);
   }
   const light = new THREE.PointLight(alt ? 0xff6f9c : C.lamp, 1.6, 14, 1.5); light.position.copy(lamp.position);
   inner.add(pole, lamp, light);
-  g.userData = { light, lamp, inner, legs, arms, tails, phase: 0, spd: 0, last: null, ghostT: 0 };
+  g.userData = { light, lamp, inner, legs, arms, tails, phase: 0, spd: 0, last: null, ghostT: 0, spin: alt };
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   scene.add(g);
   return g;
@@ -344,6 +344,7 @@ function animatePlayer(dt, t, P, pg) {
     bob = Math.abs(Math.sin(u.phase)) * 0.07 * Math.min(1, u.spd / 3);
     lean = Math.min(1, u.spd / 6) * 0.12;
   }
+  if (u.spin) { u.lamp.rotation.y += dt * 3.5; u.lamp.position.y = 1.22 + Math.sin(t * 3) * 0.04; } // the heart spins in the boy's hand
   armR.rotation.x = -0.7 + (P.grounded && !dashing ? s * amp * 0.15 : 0);
   u.inner.rotation.x += (lean - u.inner.rotation.x) * Math.min(1, dt * 14);
   u.inner.position.y = bob;
