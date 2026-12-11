@@ -789,7 +789,13 @@ const TOUCH = params.has('touch') || matchMedia('(pointer: coarse)').matches || 
 document.body.classList.toggle('touch', TOUCH);
 // phones: go fullscreen on the first tap (installed PWA is already fullscreen; iPhone Safari has no Fullscreen API)
 if (TOUCH && !matchMedia('(display-mode: fullscreen)').matches) {
-  addEventListener('pointerdown', () => { const el = document.documentElement; if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).then(() => window.screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {}); }, { once: true });
+  // touch only counts as a user gesture on pointerup/touchend (not pointerdown), so listen to those; retry until it works
+  const goFull = () => {
+    const el = document.documentElement;
+    if (document.fullscreenElement || !el.requestFullscreen) return;
+    el.requestFullscreen({ navigationUI: 'hide' }).then(() => window.screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {});
+  };
+  addEventListener('pointerup', goFull); addEventListener('touchend', goFull);
 }
 const stick = { id: null, cx: 0, cy: 0, x: 0, z: 0 };
 const camTouch = { id: null, x: 0 };
