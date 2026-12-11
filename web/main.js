@@ -157,7 +157,7 @@ function buildLevel(n, opts = {}) {
 
 // ---------- dynamic entities ----------
 const lanternLights = [0, 1, 2].map(() => { const l = new THREE.PointLight(0xffb347, 0, 18, 1.6); scene.add(l); return l; });
-const ents = { player: null, lanterns: new Map(), shades: new Map(), drifters: new Map(), charms: new Map(), motes: null, halos: null, pulses: [], leaves: null, horse: null };
+const ents = { player: null, lanterns: new Map(), shades: new Map(), drifters: new Map(), charms: new Map(), motes: null, halos: null, pulses: [], leaves: null, horse: null, snow: new Map() };
 
 // checkered "khăn rằn" scarf texture, drawn in code
 function scarfTexture() {
@@ -416,7 +416,7 @@ function applyLook() {
   applyPalette();
   if (!ents.player) return;
   disposeGroup(ents.motes); disposeGroup(ents.halos); makeMotes();
-  if (shadeInst) { for (const m of [shadeInst.body, shadeInst.outline, shadeInst.legs, shadeInst.eyes]) disposeGroup(m); makeShadeInst(); applyPalette(); }
+  if (shadeInst) { for (const m of [shadeInst.body, shadeInst.outline, shadeInst.legs, shadeInst.eyes, shadeInst.tails]) disposeGroup(m); makeShadeInst(); applyPalette(); }
   disposeGroup(ents.player); disposeGroup(ents.horse);
   ents.horse = makePet(); ents.player = makePlayer();
 }
@@ -545,6 +545,15 @@ function wolfParts(k) { // k > 1 inflates every part around its own centre (for 
 }
 const WOLF_HIPS = [[0.17, -0.4, 0.42], [-0.17, -0.4, 0.42], [0.17, -0.4, -0.42], [-0.17, -0.4, -0.42]].map(([x, y, z]) => new THREE.Matrix4().makeTranslation(x, y, z));
 const WOLF_EYES = [[0.11, 0.15, 0.98], [-0.11, 0.15, 0.98]].map(([x, y, z]) => new THREE.Matrix4().makeTranslation(x, y, z));
+function makeSnowball() { // a big rolling snowball (display only; the rules are in sim.js)
+  const g = new THREE.Group();
+  const ball = new THREE.Mesh(new THREE.IcosahedronGeometry(1.2, 1), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x8fa4d0, flatShading: true }));
+  for (let i = 0; i < 6; i++) { const lump = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28, 0), new THREE.MeshLambertMaterial({ color: 0xdfe8ff, flatShading: true })); lump.position.setFromSphericalCoords(1.15, 0.5 + i * 0.45, i * 1.9); ball.add(lump); }
+  g.add(ball, new THREE.Mesh(new THREE.SphereGeometry(1.7, 12, 10), glowMat(0xcfe8ff, 0.22)));
+  g.userData = { ball };
+  scene.add(g);
+  return g;
+}
 function makeShadeInst() {
   const mk = (geo, material, n = MAXSH) => { const m = new THREE.InstancedMesh(geo, material, n); m.frustumCulled = false; m.count = 0; scene.add(m); return m; };
   const outMat = new THREE.MeshBasicMaterial({ color: pal.outline, side: THREE.BackSide });
@@ -556,6 +565,7 @@ function makeShadeInst() {
     outline: mk(mergeGeos(wolfParts(1.13)), outMat),
     legs: mk(legGeo, bodyMat, MAXSH * 4),
     eyes: mk(new THREE.IcosahedronGeometry(0.065, 0), eyeMat, MAXSH * 2),
+    tails: mk(new THREE.CapsuleGeometry(0.19, 0.5, 2, 6).translate(0, 0.42, 0), bodyMat, MAXSH * 8), // the extra tails of multi-tailed foxes (fox mode)
     outMat, eyeMat,
     gait: new Map(), // shade id -> { x, z, yaw, phase } for facing and the trot cycle (display only)
   };
@@ -609,7 +619,7 @@ function makeLeaves() {
   scene.add(ents.leaves);
 }
 function clearEntities() {
-  for (const k of ['lanterns', 'shades', 'drifters', 'charms']) { for (const m of ents[k].values()) { disposeGroup(m); } ents[k].clear(); }
+  for (const k of ['lanterns', 'shades', 'drifters', 'charms', 'snow']) { for (const m of ents[k].values()) { disposeGroup(m); } ents[k].clear(); }
   for (const p of ents.pulses) scene.remove(p.mesh);
   ents.pulses = [];
 }
@@ -830,7 +840,7 @@ function startNight(n) {
   stopAttract();
   audio.unlock(); audio.startMusic();
   nightNo = n;
-  sim = new Sim({ seed: runSeed + n, night: n, scenario: { pet: look.pet } });
+  sim = new Sim({ seed: runSeed + n, night: n, scenario: { pet: look.pet, fox: look.hero === 'bach', shades: params.has('foxdemo') ? [params.get('foxdemo') === '2' ? { id: 'S1', pos: [0, 0, 7], state: 'stunned', state_ticks_left: 3000, tails: 9 } : { id: 'S1', pos: [0, 0, 16], state: 'chase', tails: 9 }] : undefined } }); // ?foxdemo=1 chasing / =2 standing nine-tailed fox (debug)
   buildLevel(n);
   clearEntities();
   for (const l of sim.lanterns) ents.lanterns.set(l.id, makeLantern(l));
@@ -1026,6 +1036,10 @@ function handleEvents(evs) {
       case 'lantern_lit': audio.sfx.light(); break;
       case 'pulse': audio.sfx.pulse(); spawnPulse(); break;
       case 'ram': audio.sfx.hit(); spawnPulse(); shakeT = 0.3; break;
+      case 'fox_merge': if (e.data.tails >= 3) caption(e.data.tails >= 9 ? 'Cáo chín đuôi xuất hiện!' : `Cáo ${e.data.tails} đuôi`, 'warn', 2500); audio.sfx.charm(); break;
+      case 'snow_charge': caption('Cáo chín đuôi gồng quả cầu tuyết — né sang ngang!', 'warn', 2500); audio.sfx.spawn(); break;
+      case 'snowball': audio.sfx.dash(); break;
+      case 'fox_bite': caption('Cáo chín đuôi cắn trâu!', 'warn', 2500); break;
       case 'player_hit': (e.data.by === 'fall' ? audio.sfx.fall : audio.sfx.hit)(); hitFx(); break;
       case 'dash': audio.sfx.dash(); dashBurst(); break;
       case 'charm_picked': audio.sfx.charm(); break;
@@ -1050,7 +1064,7 @@ const cache = {};
 const setTxt = (el, v) => { if (cache[el.id] !== v) { cache[el.id] = v; el.innerHTML = v; } };
 
 const shTmp = new THREE.Object3D(), shM = new THREE.Matrix4(), shCol = new THREE.Color();
-const shRot = new THREE.Matrix4();
+const shRot = new THREE.Matrix4(), tailTmp = new THREE.Object3D();
 function render(dt, t) {
   ensureEntities();
   const P = sim.player;
@@ -1127,6 +1141,7 @@ function render(dt, t) {
   {
     const n = Math.min(sim.shades.length, MAXSH), gait = shadeInst.gait;
     if (gait.size > n * 2 + 32) { const live = new Set(sim.shades.map((s) => s.id)); for (const id of gait.keys()) if (!live.has(id)) gait.delete(id); }
+    let tailN = 0;
     for (let i = 0; i < n; i++) {
       const sh = sim.shades[i];
       let g = gait.get(sh.id);
@@ -1146,10 +1161,11 @@ function render(dt, t) {
       const trot = Math.sin(g.phase);
       shTmp.position.set(sh.pos[0], sh.pos[1] + Math.abs(trot) * 0.06 * amp - (drain ? 0.18 : 0), sh.pos[2]);
       shTmp.rotation.set(drain ? 0.18 : 0, g.yaw, stunned ? Math.sin(t * 9 + i) * 0.3 : 0, 'YXZ');
-      shTmp.scale.setScalar(sh.state === 'spawning' ? 0.4 : 1);
+      const nt = sh.tails || 1; // fox mode: bigger with more tails, shivers while winding up a snowball
+      shTmp.scale.setScalar((sh.state === 'spawning' ? 0.4 : 1) * (1 + 0.04 * (nt - 1)) * (sh.windup > 0 ? 1 + 0.07 * Math.sin(t * 40) : 1));
       shTmp.updateMatrix();
       shadeInst.body.setMatrixAt(i, shTmp.matrix); shadeInst.outline.setMatrixAt(i, shTmp.matrix);
-      shCol.setHex(look.hero === 'bach' ? (stunned ? 0xb9bfd8 : 0xffffff) : stunned ? C.stun : C.shade);
+      shCol.setHex(look.hero === 'bach' ? (stunned ? 0xb9bfd8 : nt >= 9 ? 0xfff0c0 : 0xffffff) : stunned ? C.stun : C.shade);
       shadeInst.body.setColorAt(i, shCol);
       for (let k = 0; k < 4; k++) {
         // diagonal pairs move together: front-right with back-left
@@ -1157,13 +1173,22 @@ function render(dt, t) {
         shM.copy(shTmp.matrix).multiply(WOLF_HIPS[k]).multiply(shRot.makeRotationX(sw));
         shadeInst.legs.setMatrixAt(i * 4 + k, shM); shadeInst.legs.setColorAt(i * 4 + k, shCol);
       }
+      for (let j = 1; j < nt && tailN < MAXSH * 8; j++) { // fan the extra tails out behind the fox
+        const psi = (j - nt / 2) * 0.3;
+        tailTmp.position.set(0, -0.02, -0.88); tailTmp.rotation.set(-1.05 + Math.abs(psi) * 0.15, psi, 0, 'YXZ'); tailTmp.updateMatrix();
+        shadeInst.tails.setMatrixAt(tailN, shM.copy(shTmp.matrix).multiply(tailTmp.matrix)); shadeInst.tails.setColorAt(tailN, shCol); tailN++;
+      }
       shadeInst.eyes.setMatrixAt(i * 2, shM.copy(shTmp.matrix).multiply(WOLF_EYES[0]));
       shadeInst.eyes.setMatrixAt(i * 2 + 1, shM.copy(shTmp.matrix).multiply(WOLF_EYES[1]));
     }
-    shadeInst.body.count = shadeInst.outline.count = n; shadeInst.legs.count = n * 4; shadeInst.eyes.count = n * 2;
-    for (const m of [shadeInst.body, shadeInst.outline, shadeInst.legs, shadeInst.eyes]) m.instanceMatrix.needsUpdate = true;
-    for (const m of [shadeInst.body, shadeInst.legs]) if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    shadeInst.body.count = shadeInst.outline.count = n; shadeInst.legs.count = n * 4; shadeInst.eyes.count = n * 2; shadeInst.tails.count = tailN;
+    for (const m of [shadeInst.body, shadeInst.outline, shadeInst.legs, shadeInst.eyes, shadeInst.tails]) m.instanceMatrix.needsUpdate = true;
+    for (const m of [shadeInst.body, shadeInst.legs, shadeInst.tails]) if (m.instanceColor) m.instanceColor.needsUpdate = true;
   }
+  if (sim.snowballs) syncMap(ents.snow, sim.snowballs, makeSnowball, (g, b) => {
+    g.position.set(b.pos[0], b.pos[1] + 1.2, b.pos[2]);
+    g.userData.ball.rotateOnWorldAxis(tmpV.set(b.dir[1], 0, -b.dir[0]), dt * 3.5 / 1.2); // rolls without slipping
+  });
   syncMap(ents.drifters, sim.drifters, makeDrifter, (g, d) => {
     g.position.set(d.pos[0], d.pos[1] + Math.sin(t * 3) * 0.2, d.pos[2]);
     const dir = Math.atan2(d.state === 'flee' ? d.pos[0] - P.pos[0] : P.pos[0] - d.pos[0], d.state === 'flee' ? d.pos[2] - P.pos[2] : P.pos[2] - d.pos[2]);
