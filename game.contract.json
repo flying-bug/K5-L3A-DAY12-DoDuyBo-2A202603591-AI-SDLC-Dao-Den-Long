@@ -7,7 +7,7 @@
   "bench_cmd": "node scripts/bench.mjs",
   "soak_cmd": "node --max-semi-space-size=1 scripts/soak.mjs",
   "tuning": {
-    "player_speed": 6.0,
+    "player_speed": 7.5,
     "carry_capacity": 10,
     "lantern_cost": 10,
     "lantern_count_night1": 5,

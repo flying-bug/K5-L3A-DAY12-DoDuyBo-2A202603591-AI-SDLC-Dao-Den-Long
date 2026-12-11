@@ -1,5 +1,7 @@
 # Đảo Đèn Lồng — v1.0.0
 
+![Mây và Bóng Mực](docs/cover.png)
+
 > **Video demo (4 phút 5 giây):** [docs/demo/demo.mp4](docs/demo/demo.mp4) · cũng đính kèm ở [Release v1.0.0](https://github.com/flying-bug/K5-L3A-DAY12-DoDuyBo-2A202603591-AI-SDLC-Dao-Den-Long/releases/tag/v1.0.0). Gồm: màn hình chính, chơi 3 Đêm, bản điện thoại, rồi output thật của `npm test`, headless, benchmark, soak, git và harness. Phần chơi do script (bot) điều khiển để quay tự động, có ghi trên màn hình.
 >
 > **Chơi online (GitHub Pages):** https://flying-bug.github.io/K5-L3A-DAY12-DoDuyBo-2A202603591-AI-SDLC-Dao-Den-Long/ — vào thẳng Đêm 2: [`?night=2`](https://flying-bug.github.io/K5-L3A-DAY12-DoDuyBo-2A202603591-AI-SDLC-Dao-Den-Long/?night=2). Bản online lưu bảng xếp hạng trong trình duyệt; bản chạy bằng `npm start` lưu trên đĩa.

@@ -2,15 +2,16 @@
 // Seeded and independent from Sim: nothing here collides or changes gameplay / headless output (the character walks through scenery).
 import * as THREE from 'three';
 import { mulberry32 } from '/src/sim.js';
+import { MAP_SCALE as K } from '/src/levels.js';
 
 const RED = 0xc8102e, GOLD = 0xf2c14e, WOOD = 0x6b4a2f, TILE = 0x7a3a2a;
 const mat = (c, extra = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, ...extra });
 const lam = (c, extra = {}) => new THREE.MeshLambertMaterial({ color: c, ...extra });
 
 const AREAS = {
-  1: [{ cx: 0, cz: 0, r: 40 }],
-  2: [{ cx: 0, cz: 0, r: 28 }, { cx: 70, cz: 0, r: 28 }],
-  3: [{ cx: 0, cz: 0, r: 45 }],
+  1: [{ cx: 0, cz: 0, r: 40 * K }],
+  2: [{ cx: 0, cz: 0, r: 28 * K }, { cx: 70 * K, cz: 0, r: 28 * K }],
+  3: [{ cx: 0, cz: 0, r: 45 * K }],
 };
 
 // per-theme palettes
@@ -193,9 +194,9 @@ export function buildDecor(night, L, opts = {}) {
     shadowAll(q);
     q.position.set(x, y, z); q.rotation.y = rotY; g.add(q);
   };
-  if (night === 1) gate(0, 0, 11, 0, 'lang');
-  if (night === 2) { gate(25, 0, 0, Math.PI / 2, 'hoian'); gate(45, 0, 0, Math.PI / 2, 'hoian'); }
-  if (night === 3) for (const a of [30, 150]) { const r = (a * Math.PI) / 180; gate(Math.cos(r) * 32.5, 0, Math.sin(r) * 32.5, -r + Math.PI / 2, 'hue'); }
+  if (night === 1) gate(0, 0, 11 * K, 0, 'lang');
+  if (night === 2) { gate(25 * K, 0, 0, Math.PI / 2, 'hoian'); gate(45 * K, 0, 0, Math.PI / 2, 'hoian'); }
+  if (night === 3) for (const a of [30, 150]) { const r = (a * Math.PI) / 180; gate(Math.cos(r) * 32.5 * K, 0, Math.sin(r) * 32.5 * K, -r + Math.PI / 2, 'hue'); }
 
   // ---------- Hội An covered bridge (cầu mái che): purely decorative roof above the walkway ----------
   if (night === 2) {
@@ -204,6 +205,7 @@ export function buildDecor(night, L, opts = {}) {
     for (const s of [-1, 1]) { const sl = new THREE.Mesh(new THREE.BoxGeometry(17.5, 0.18, 3.6), mat(TILE)); sl.position.set(35, roofY + 0.6, s * 1.45); sl.rotation.x = s * -0.38; br.add(sl); }
     for (const z of [-2.6, 2.6]) { const rail = new THREE.Mesh(new THREE.BoxGeometry(17, 0.12, 0.12), mat(0x7a2a22)); rail.position.set(35, 1.0, z); br.add(rail); }
     for (let x = 28; x <= 42; x += 2) { const lp = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 8), new THREE.MeshBasicMaterial({ color: bulbColors[(x / 2) % bulbColors.length | 0] })); lp.scale.y = 1.2; lp.position.set(x, roofY - 0.5, 0); br.add(lp); }
+    br.scale.set(K, 1, K); // the bridge was drawn at 1x
     shadowAll(br); g.add(br);
   }
   inst(new THREE.SphereGeometry(0.38, 10, 8), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x3a0508 }), bulbs, (o, b) => { o.position.set(b.x, b.y, b.z); o.rotation.set(0, 0, 0); o.scale.set(1, 1.2, 1); });
@@ -267,7 +269,7 @@ export function buildDecor(night, L, opts = {}) {
 
   // ---------- floating sky lanterns (background festival) ----------
   const sky = [];
-  for (let i = 0; i < (opts.bench ? 0 : 50); i++) { const a = R(0, 6.28), r = R(55, 170); sky.push({ x: areas[0].cx + (night === 2 ? 35 : 0) + Math.cos(a) * r, y: R(8, 90), z: Math.sin(a) * r, sp: R(0.5, 1.2), ph: R(0, 6), color: pick1(st0.sky), s: R(1.2, 2.6) }); }
+  for (let i = 0; i < (opts.bench ? 0 : 50); i++) { const a = R(0, 6.28), r = R(55, 170); sky.push({ x: areas[0].cx + (night === 2 ? 35 * K : 0) + Math.cos(a) * r, y: R(8, 90), z: Math.sin(a) * r, sp: R(0.5, 1.2), ph: R(0, 6), color: pick1(st0.sky), s: R(1.2, 2.6) }); }
   const skyMesh = inst(new THREE.BoxGeometry(0.7, 1, 0.7), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), sky, () => {});
 
   // ---------- animation ----------

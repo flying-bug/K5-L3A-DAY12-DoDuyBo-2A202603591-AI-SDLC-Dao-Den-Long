@@ -1,12 +1,12 @@
 // Rebindable controls (Ticket-04 accessibility). Pure logic, no DOM, so it can be tested.
 export const ACTIONS = [
   ['up', 'Đi tới'], ['down', 'Đi lùi'], ['left', 'Sang trái'], ['right', 'Sang phải'],
-  ['jump', 'Nhảy'], ['dash', 'Lướt'], ['interact', 'Tương tác (thắp / châm dầu)'], ['pulse', 'Tỏa Sáng'], ['pause', 'Tạm dừng'],
+  ['jump', 'Nhảy'], ['dash', 'Lướt'], ['interact', 'Tương tác (thắp / châm dầu)'], ['pulse', 'Tỏa Sáng'], ['mount', 'Lên / xuống ngựa'], ['pause', 'Tạm dừng'],
   ['camL', 'Xoay camera trái'], ['camR', 'Xoay camera phải'],
 ];
 export const DEFAULT_KEYS = {
   up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', dash: 'ShiftLeft',
-  interact: 'KeyE', pulse: 'KeyF', pause: 'Escape', camL: 'KeyQ', camR: 'KeyR',
+  interact: 'KeyE', pulse: 'KeyF', mount: 'KeyG', pause: 'Escape', camL: 'KeyQ', camR: 'KeyR',
 };
 
 /** Human-readable name of a KeyboardEvent.code. */

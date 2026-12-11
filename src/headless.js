@@ -47,7 +47,7 @@ function validateInputs(d) {
     last = f.tick;
     if ('move' in f && !(Array.isArray(f.move) && f.move.length === 2 && f.move.every((x) => isNum(x) && x >= -1 && x <= 1))) throw new UsageError('inputs: move must be [x,z] within [-1,1]');
     if ('cam_yaw_deg' in f && !isNum(f.cam_yaw_deg)) throw new UsageError('inputs: cam_yaw_deg must be a number');
-    for (const b of ['jump', 'interact', 'pulse', 'dash', 'pause']) if (b in f && typeof f[b] !== 'boolean') throw new UsageError(`inputs: ${b} must be boolean`);
+    for (const b of ['jump', 'interact', 'pulse', 'dash', 'pause', 'mount']) if (b in f && typeof f[b] !== 'boolean') throw new UsageError(`inputs: ${b} must be boolean`);
   }
   return d.frames;
 }
@@ -103,7 +103,7 @@ function main() {
 
   const sim = new Sim({ seed: args.seed, night: args.night, scenario });
   const lines = [JSON.stringify(sim.snapshot()), JSON.stringify({ type: 'event', tick: 0, name: 'night_start', data: { night: args.night } })];
-  const cur = { move: [0, 0], cam_yaw_deg: 0, jump: false, interact: false, pulse: false, dash: false, pause: false };
+  const cur = { move: [0, 0], cam_yaw_deg: 0, jump: false, interact: false, pulse: false, dash: false, pause: false, mount: false };
   let fi = 0;
   let lastSnap = 0;
   for (let k = 0; k < args.ticks && (sim.state === 'playing' || sim.state === 'paused'); k++) {

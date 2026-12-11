@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Sim, mulberry32 } from '/src/sim.js';
 import { TUNING as T, WORLD as W } from '/src/config.js';
-import { NIGHTS } from '/src/levels.js';
+import { NIGHTS, MAP_SCALE as K } from '/src/levels.js';
 import * as audio from '/web/audio.js';
 import { ACTIONS, DEFAULT_KEYS, keyLabel, rebind, loadKeys } from '/src/keybinds.js';
 import { validName, loadEntries, addEntry } from '/src/leaderboard.js';
@@ -101,14 +101,15 @@ function buildLevel(n, opts = {}) {
   const th = applyTheme(n);
   themeNow = th;
   const g = new THREE.Group();
+  const tg = new THREE.Group(); tg.scale.set(K, 1, K); // terrain is designed at 1x and stretched to the sim's wider map (x, z only)
   skyDome = makeSky(th); g.add(skyDome);
-  seaGroup = makeSea(th, n === 2 ? 35 : 0); g.add(seaGroup);
+  seaGroup = makeSea(th, n === 2 ? 35 * K : 0); g.add(seaGroup);
   const AREAS = { 1: [[0, 0, 40]], 2: [[0, 0, 28], [70, 0, 28]], 3: [[0, 0, 45]] }[n];
-  AREAS.forEach(([cx, cz, r], i) => g.add(makeIsland(th.styles[i], cx, cz, r)));
+  AREAS.forEach(([cx, cz, r], i) => tg.add(makeIsland(th.styles[i], cx, cz, r)));
   if (n === 2) {
     // wooden walkway of the Hội An covered bridge (the roof is decor.js)
-    const br = new THREE.Mesh(new THREE.BoxGeometry(18, 0.4, 4), new THREE.MeshStandardMaterial({ color: C.wood, roughness: 0.9 })); br.position.set(35, -0.2, 0); br.receiveShadow = true; g.add(br);
-    for (let x = 27; x <= 43; x += 1) { const pl = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 4.1), mat(0x4a3220)); pl.position.set(x, 0.02, 0); g.add(pl); }
+    const br = new THREE.Mesh(new THREE.BoxGeometry(18, 0.4, 4), new THREE.MeshStandardMaterial({ color: C.wood, roughness: 0.9 })); br.position.set(35, -0.2, 0); br.receiveShadow = true; tg.add(br);
+    for (let x = 27; x <= 43; x += 1) { const pl = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 4.1), mat(0x4a3220)); pl.position.set(x, 0.02, 0); tg.add(pl); }
   }
   if (n === 3) {
     const topM = groundMaterial('temple', 6), sideM = new THREE.MeshStandardMaterial({ color: 0xa8a69a, roughness: 0.9, emissive: 0x1c1a16, flatShading: true }); // lighter terrace walls
@@ -119,8 +120,8 @@ function buildLevel(n, opts = {}) {
     for (let i = pts; i >= 0; i--) { const a = (i / pts) * Math.PI; sh.lineTo(12 * Math.cos(a), -12 * Math.sin(a)); }
     const t1 = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 3, bevelEnabled: false }), [topM, sideM]);
     t1.rotation.x = -Math.PI / 2; t1.castShadow = t1.receiveShadow = true;
-    g.add(t1);
-    { const t2 = new THREE.Mesh(new THREE.CylinderGeometry(8, 8, 6, 36), [sideM, groundMaterial('temple', 3), sideM]); t2.position.set(0, 3, 0); t2.castShadow = t2.receiveShadow = true; g.add(t2); }
+    tg.add(t1);
+    { const t2 = new THREE.Mesh(new THREE.CylinderGeometry(8, 8, 6, 36), [sideM, groundMaterial('temple', 3), sideM]); t2.position.set(0, 3, 0); t2.castShadow = t2.receiveShadow = true; tg.add(t2); }
     // stone ramps (visual guide: gold rails + lanterns mark the way up)
     for (const a of [30, 150]) {
       const ph = (a * Math.PI) / 180;
@@ -131,7 +132,7 @@ function buildLevel(n, opts = {}) {
       slab.position.set(27, 1.5 - 0.17, 0); slab.castShadow = slab.receiveShadow = true;
       holder.add(slab);
       for (const z of [-1.6, 1.6]) { const rail = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(6, 3), 0.12, 0.12), basic(C.gold)); rail.rotation.z = -Math.atan(0.5); rail.position.set(27, 1.5 + 0.55, z); holder.add(rail); }
-      g.add(holder);
+      tg.add(holder);
     }
     // pagoda (tháp chùa Thiên Mụ style): 7 octagonal tiers on tier 2, height 8 like the solid tower
     for (let i = 0; i < 7; i++) {
@@ -144,6 +145,7 @@ function buildLevel(n, opts = {}) {
     }
     const spire = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.4, 8), basic(C.gold)); spire.position.y = 14.4; g.add(spire);
   }
+  g.add(tg);
   beams = L.pads.map((pd) => { const b = makeBeam(pd.pos); g.add(b); return b; });
   for (const pd of L.pads) g.add(padMesh(pd));
   particleSets = opts.bench ? [] : th.particles.map((k) => { const pt = makeParticles(k); g.add(pt); return pt; });
@@ -155,7 +157,7 @@ function buildLevel(n, opts = {}) {
 
 // ---------- dynamic entities ----------
 const lanternLights = [0, 1, 2].map(() => { const l = new THREE.PointLight(0xffb347, 0, 18, 1.6); scene.add(l); return l; });
-const ents = { player: null, lanterns: new Map(), shades: new Map(), drifters: new Map(), charms: new Map(), motes: null, halos: null, pulses: [], leaves: null };
+const ents = { player: null, lanterns: new Map(), shades: new Map(), drifters: new Map(), charms: new Map(), motes: null, halos: null, pulses: [], leaves: null, horse: null };
 
 // checkered "khăn rằn" scarf texture, drawn in code
 function scarfTexture() {
@@ -317,6 +319,52 @@ function animatePlayer(dt, t, P, pg) {
   const flow = Math.min(1.35, 0.2 + u.spd * 0.09 + (dashing ? 0.5 : 0));
   u.tails.forEach((tl, i) => { tl.rotation.x = flow + Math.sin(t * (10 + u.spd) + i * 1.7) * (0.08 + u.spd * 0.012); tl.rotation.z = (i ? 1 : -1) * 0.12; });
 }
+// Pet horse: simple low-poly body, legs swing with its speed (display only, the rules live in sim.js)
+function makeHorse() {
+  const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
+  const coat = mat(0xa8683f), dark = mat(0x3b2418), pale = mat(0xf2e3c4);
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.8, 4, 10), coat); body.rotation.x = Math.PI / 2; body.position.y = 0.95;
+  const neck = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.4, 4, 8), coat); neck.position.set(0, 1.35, 0.62); neck.rotation.x = 0.7;
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.28, 0.55), coat); head.position.set(0, 1.62, 0.95); head.rotation.x = 0.35;
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.12), pale); nose.position.set(0, 1.52, 1.2); nose.rotation.x = 0.35;
+  const mane = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.5, 0.2), dark); mane.position.set(0, 1.5, 0.52); mane.rotation.x = 0.7;
+  const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.45, 3, 6), dark); tail.position.set(0, 0.95, -0.78); tail.rotation.x = -0.5;
+  const eye = [-1, 1].map((x) => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 6), basic(0x111111)); e.position.set(0.14 * x, 1.68, 1.02); return e; });
+  const ear = [-1, 1].map((x) => { const e = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.16, 6), coat); e.position.set(0.09 * x, 1.82, 0.82); return e; });
+  inner.add(body, neck, head, nose, mane, tail, ...eye, ...ear);
+  const legGeo = new THREE.CapsuleGeometry(0.07, 0.55, 3, 6); legGeo.translate(0, -0.34, 0);
+  const legs = [[-1, 1], [1, -1], [-1, -1], [1, 1]].map(([x, z], i) => {
+    const h = new THREE.Group(); h.position.set(0.18 * x, 0.68, 0.42 * z);
+    const hoof = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.08, 0.16), dark); hoof.position.set(0, -0.66, 0.02);
+    h.add(new THREE.Mesh(legGeo, coat), hoof);
+    inner.add(h); return h;
+  });
+  g.userData = { inner, legs, tail, phase: 0, last: null, face: 0 };
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  scene.add(g);
+  return g;
+}
+function animateHorse(dt, hg, H, P) {
+  const u = hg.userData;
+  hg.position.set(H.pos[0], H.pos[1], H.pos[2]);
+  const here = [H.pos[0], H.pos[2]];
+  const d = u.last ? Math.hypot(here[0] - u.last[0], here[1] - u.last[1]) : 0;
+  u.last = here;
+  const spd = dt > 0 && d < 2 ? d / dt : 0;
+  let target = u.face;
+  if (P.mounted) target = Math.atan2(P.face[0], P.face[1]);
+  else if (d > 1e-4 && u.px !== undefined) target = Math.atan2(H.pos[0] - u.px, H.pos[2] - u.pz);
+  else if (Math.hypot(P.pos[0] - H.pos[0], P.pos[2] - H.pos[2]) > 0.5) target = Math.atan2(P.pos[0] - H.pos[0], P.pos[2] - H.pos[2]);
+  u.px = H.pos[0]; u.pz = H.pos[2];
+  let diff = ((target - u.face + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+  u.face += diff * Math.min(1, dt * 10);
+  hg.rotation.y = u.face;
+  u.phase += d * 3.2;
+  const amp = Math.min(1, spd / 4) * 0.8, s = Math.sin(u.phase);
+  u.legs[0].rotation.x = s * amp; u.legs[1].rotation.x = s * amp; u.legs[2].rotation.x = -s * amp; u.legs[3].rotation.x = -s * amp;
+  u.tail.rotation.z = Math.sin(u.phase * 0.5) * 0.25 * Math.min(1, spd / 3);
+  u.inner.position.y = Math.abs(s) * 0.05 * Math.min(1, spd / 4);
+}
 function makeLantern(l) {
   const g = new THREE.Group();
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 3, 8), new THREE.MeshStandardMaterial({ color: C.wood, roughness: 0.9 })); pole.position.y = 1.5; pole.castShadow = true;
@@ -460,7 +508,7 @@ let sim = null, nightNo = 1, totalScore = 0, screen = 'menu', yaw = 0, timeAcc =
 let runSeed = 1, nightsWon = 0, shakeT = 0, capturing = null, controlsBack = null;
 const benchState = { elapsed: 0 };
 const keys = new Set();
-const edge = { jump: false, interact: false, pulse: false, dash: false };
+const edge = { jump: false, interact: false, pulse: false, dash: false, mount: false };
 const overlay = $('screen');
 
 function show(html, clear = false) { overlay.className = 'overlay' + (clear ? ' clear' : ''); overlay.innerHTML = html; }
@@ -483,11 +531,17 @@ function showMenu() {
       <div class="kicker">Ba Đêm · Ba Miền · Một ngọn đèn</div>
       <h1 class="title"><span>Đảo</span><span>Đèn Lồng</span></h1>
       <p class="quote">Đêm nay sương đen đã nuốt hết ánh sáng của đảo.</p>
+      <label class="namerow">Tên nhân vật <input id="hero-name" maxlength="12" autocomplete="off" spellcheck="false" value="${esc(heroName)}"></label><div id="hero-msg" class="warn"></div>
       <div class="btns menu-btns">${btn('b-play', 'Bắt đầu chơi')}${btn('b-howto', 'Hướng dẫn')}${btn('b-lb', 'Bảng xếp hạng')}${btn('b-set', 'Cài đặt')}</div>
     </div>
     <div class="menu-foot">v1.0.0 · ${TOUCH ? 'Joystick để đi · nút bên phải để nhảy, lướt, thắp' : 'WASD đi · Space nhảy · Shift lướt · E thắp · F tỏa sáng'}</div>`);
   overlay.className = 'overlay menu-screen';
-  on('b-play', () => { totalScore = 0; nightsWon = 0; runSeed = (Math.random() * 1e9) | 0; showIntro(1); });
+  on('b-play', () => {
+    const n = $('hero-name').value.trim();
+    if (!validName(n)) { $('hero-msg').textContent = 'Tên phải dài 3–12 ký tự, chỉ gồm chữ, số hoặc dấu _.'; $('hero-name').focus(); return; }
+    heroName = n; try { localStorage.setItem('ddl_name', n); } catch { /* ignore */ }
+    totalScore = 0; nightsWon = 0; runSeed = (Math.random() * 1e9) | 0; showIntro(1);
+  });
   on('b-howto', () => showHowTo(showMenu));
   on('b-lb', () => showLeaderboard(showMenu));
   on('b-set', () => showSettings(showMenu));
@@ -513,7 +567,7 @@ function showSettings(back) {
   focusFirst();
 }
 function updateHelp() {
-  $('help').textContent = `${keyLabel(binds.up)}${keyLabel(binds.left)}${keyLabel(binds.down)}${keyLabel(binds.right)}: đi · ${keyLabel(binds.jump)}: nhảy · ${keyLabel(binds.dash)}: lướt · ${keyLabel(binds.interact)}: thắp / châm dầu · ${keyLabel(binds.pulse)}: tỏa sáng · kéo chuột / ${keyLabel(binds.camL)},${keyLabel(binds.camR)}: xoay · ${keyLabel(binds.pause)}: tạm dừng`;
+  $('help').textContent = `${keyLabel(binds.up)}${keyLabel(binds.left)}${keyLabel(binds.down)}${keyLabel(binds.right)}: đi · ${keyLabel(binds.jump)}: nhảy · ${keyLabel(binds.dash)}: lướt · ${keyLabel(binds.interact)}: thắp / châm dầu · ${keyLabel(binds.mount)}: ngựa · ${keyLabel(binds.pulse)}: tỏa sáng · kéo chuột / ${keyLabel(binds.camL)},${keyLabel(binds.camR)}: xoay · ${keyLabel(binds.pause)}: tạm dừng`;
   $('cd-dash').querySelector('b').textContent = keyLabel(binds.dash);
   $('cd-pulse').querySelector('b').textContent = keyLabel(binds.pulse);
 }
@@ -566,8 +620,20 @@ function isoLocal(d) {
   const p2 = (n) => String(Math.trunc(Math.abs(n))).padStart(2, '0'), off = -d.getTimezoneOffset();
   return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}${off >= 0 ? '+' : '-'}${p2(off / 60)}:${p2(off % 60)}`;
 }
+let heroName = 'Mây';
+try { const n = localStorage.getItem('ddl_name'); if (validName(n)) heroName = n; } catch { /* private mode: keep default */ }
+const nameTag = document.createElement('div'); nameTag.id = 'nametag'; document.body.appendChild(nameTag);
+const nameV = new THREE.Vector3();
+function updateNameTag(P) {
+  const on = screen === 'play' && P.fall === 0 && !attract.on;
+  nameTag.style.display = on ? 'block' : 'none';
+  if (!on) return;
+  nameV.set(P.pos[0], P.pos[1] + (P.mounted ? 3.7 : 2.9), P.pos[2]).project(camera);
+  nameTag.textContent = heroName;
+  nameTag.style.transform = `translate(-50%,-100%) translate(${(nameV.x * 0.5 + 0.5) * innerWidth}px,${(-nameV.y * 0.5 + 0.5) * innerHeight}px)`;
+}
 function nameForm() {
-  return '<div class="nameform"><label>Tên để lưu điểm (3–12 ký tự: chữ, số, _)<br><input id="lb-name" maxlength="12" autocomplete="off" spellcheck="false"></label><button id="lb-save">Lưu điểm</button><div id="lb-msg" class="warn"></div></div>';
+  return `<div class="nameform"><label>Tên để lưu điểm (3–12 ký tự: chữ, số, _)<br><input id="lb-name" maxlength="12" autocomplete="off" spellcheck="false" value="${esc(heroName)}"></label><button id="lb-save">Lưu điểm</button><div id="lb-msg" class="warn"></div></div>`;
 }
 function wireNameForm() {
   const inp = $('lb-name'), msg = $('lb-msg');
@@ -603,7 +669,7 @@ const GUIDE = {
 function controlsHtml() {
   if (TOUCH) return '<b>Joystick</b> trái: đi · vuốt màn hình: xoay camera · nút <b>Nhảy</b>, <b>Lướt</b>, <b>Thắp</b>, <b>Tỏa sáng</b> bên phải · <b>II</b>: tạm dừng';
   const k = (a) => `<kbd>${keyLabel(binds[a])}</kbd>`;
-  return `${k('up')}${k('left')}${k('down')}${k('right')} đi · ${k('jump')} nhảy · ${k('dash')} lướt · ${k('interact')} thắp / châm dầu · ${k('pulse')} tỏa sáng (tốn ${T.pulse_cost} đom đóm, đẩy lùi sói) · kéo chuột / ${k('camL')} ${k('camR')} xoay · ${k('pause')} tạm dừng`;
+  return `${k('up')}${k('left')}${k('down')}${k('right')} đi · ${k('jump')} nhảy · ${k('dash')} lướt · ${k('interact')} thắp / châm dầu · ${k('mount')} lên / xuống ngựa (chạy nhanh ×1.6) · ${k('pulse')} tỏa sáng (tốn ${T.pulse_cost} đom đóm, đẩy lùi sói) · kéo chuột / ${k('camL')} ${k('camR')} xoay · ${k('pause')} tạm dừng`;
 }
 function goalHtml(n) {
   const N = NIGHTS[n].lanterns.length, need = Math.ceil(T.win_ratio * N), secs = T[NIGHTS[n].duration_key];
@@ -623,6 +689,7 @@ function showHowTo(back) {
   show(`<h2>Hướng dẫn chơi</h2><div class="tabs">${tabs}</div><div id="howto"></div><div class="btns">${btn('b-back', 'Quay lại')}</div>`);
   const pick = (n) => { $('howto').innerHTML = guideCard(n); overlay.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', +t.dataset.n === n)); };
   overlay.querySelectorAll('.tab').forEach((t) => { t.onclick = () => pick(+t.dataset.n); });
+  overlay.classList.add('guide-bg');
   pick(1);
   on('b-back', back);
   focusFirst();
@@ -631,6 +698,7 @@ function showHowTo(back) {
 function showIntro(n) {
   nightNo = n; screen = 'intro'; stopPlayHud();
   show(`<h2>Đêm ${n}</h2><h1>${NIGHTS[n].name}</h1><p class="quote">${INTRO[n]}</p>${guideCard(n)}<div class="btns">${btn('b-go', 'Bắt đầu')}</div>`);
+  overlay.classList.add('guide-bg');
   on('b-go', () => startNight(n));
   focusFirst();
 }
@@ -706,6 +774,7 @@ addEventListener('keydown', (e) => {
   if (e.code === binds.jump) { edge.jump = true; e.preventDefault(); }
   if (e.code === binds.interact) edge.interact = true;
   if (e.code === binds.pulse) edge.pulse = true;
+  if (e.code === binds.mount) edge.mount = true;
   if (e.code === binds.dash) { edge.dash = true; e.preventDefault(); }
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
@@ -718,6 +787,10 @@ addEventListener('mousemove', (e) => { if (drag && screen === 'play') yaw -= e.m
 // ---------- touch controls (phones / tablets): virtual stick, action buttons, swipe to turn the camera ----------
 const TOUCH = params.has('touch') || matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0 && !matchMedia('(pointer: fine)').matches;
 document.body.classList.toggle('touch', TOUCH);
+// phones: go fullscreen on the first tap (installed PWA is already fullscreen; iPhone Safari has no Fullscreen API)
+if (TOUCH && !matchMedia('(display-mode: fullscreen)').matches) {
+  addEventListener('pointerdown', () => { const el = document.documentElement; if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).then(() => window.screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {}); }, { once: true });
+}
 const stick = { id: null, cx: 0, cy: 0, x: 0, z: 0 };
 const camTouch = { id: null, x: 0 };
 {
@@ -757,7 +830,7 @@ function readInput() {
   let x = (keys.has(binds.left) ? 1 : 0) - (keys.has(binds.right) ? 1 : 0);
   let z = (keys.has(binds.up) ? 1 : 0) - (keys.has(binds.down) ? 1 : 0);
   if (stick.id !== null) { x = Math.max(-1, Math.min(1, stick.x)); z = Math.max(-1, Math.min(1, stick.z)); }
-  return { move: [x, z], cam_yaw_deg: yaw, jump: edge.jump, interact: edge.interact, pulse: edge.pulse, dash: edge.dash, pause: false };
+  return { move: [x, z], cam_yaw_deg: yaw, jump: edge.jump, interact: edge.interact, pulse: edge.pulse, dash: edge.dash, mount: edge.mount, pause: false };
 }
 
 // ---------- visual cues / captions (accessibility) ----------
@@ -839,7 +912,7 @@ function spawnPulse() {
 
 // ---------- rendering ----------
 function ensureEntities() {
-  if (!ents.player) { ents.player = makePlayer(); makeMotes(); makeLeaves(); makeDashFx(); }
+  if (!ents.player) { ents.horse = makeHorse(); ents.player = makePlayer(); makeMotes(); makeLeaves(); makeDashFx(); }
 }
 const tmpM = new THREE.Matrix4(), tmpV = new THREE.Vector3(), tmpS = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
 const cache = {};
@@ -851,8 +924,10 @@ function render(dt, t) {
   ensureEntities();
   const P = sim.player;
   const pg = ents.player;
-  pg.position.set(P.pos[0], P.pos[1], P.pos[2]);
+  pg.position.set(P.pos[0], P.pos[1] + (P.mounted ? 0.85 : 0), P.pos[2]);
   pg.rotation.y = Math.atan2(P.face[0], P.face[1]);
+  ents.horse.visible = P.fall === 0;
+  animateHorse(dt, ents.horse, sim.horse, P);
   pg.visible = !(P.invuln > 0 && Math.floor(t * 10) % 2 === 0) && P.fall === 0;
   pg.userData.light.intensity = 1.2 + P.carried * 0.12;
   animatePlayer(dt, t, P, pg);
@@ -997,6 +1072,7 @@ function render(dt, t) {
   moon.position.set(P.pos[0] - 28, P.pos[1] + 55, P.pos[2] + 20);
   updateHud(lit, t);
   drawMinimap(t);
+  updateNameTag(P);
   renderer.render(scene, camera);
 }
 
@@ -1083,12 +1159,12 @@ function updateHud(lit, t) {
 
 // ---------- minimap (view only; up = camera forward) ----------
 const MAP_SHAPES = {
-  1: [['c', 0, 0, 40]],
-  2: [['c', 0, 0, 28], ['c', 70, 0, 28], ['r', 26, -2, 18, 4]],
-  3: [['c', 0, 0, 45], ['c', 0, 0, 8, 'hi']],
+  1: [['c', 0, 0, 40 * K]],
+  2: [['c', 0, 0, 28 * K], ['c', 70 * K, 0, 28 * K], ['r', 26 * K, -2 * K, 18 * K, 4 * K]],
+  3: [['c', 0, 0, 45 * K], ['c', 0, 0, 8 * K, 'hi']],
 };
 const mapCv = $('minimap'), mapCtx = mapCv.getContext('2d');
-const MAP_RANGE = 42; // metres from the centre to the rim
+const MAP_RANGE = 56; // metres from the centre to the rim
 function drawMinimap(t) {
   const W2 = mapCv.width, cx = W2 / 2, rad = cx - 3, sc = rad / MAP_RANGE;
   const P = sim.player, th = (yaw * Math.PI) / 180;
@@ -1157,7 +1233,7 @@ function frame(now) {
         if (inp.jump && wasG) audio.sfx.jump();
         const evs = sim.step(inp);
         handleEvents(evs);
-        edge.jump = edge.interact = edge.pulse = edge.dash = false;
+        edge.jump = edge.interact = edge.pulse = edge.dash = edge.mount = false;
         if (sim.wind.warn && !wasWarn) { audio.sfx.wind(); caption(`${pal.icon}Gió sắp thổi! Bám chắc…`, 'warn'); }
         const sLeft = Math.ceil(sim.timeLeft / 60);
         if (sLeft <= 10 && sLeft > 0 && sLeft !== lastSecBeep) { lastSecBeep = sLeft; audio.sfx.tick(); if (sLeft === 10) caption(`${pal.icon}Còn 10 giây tới bình minh!`, 'warn'); }

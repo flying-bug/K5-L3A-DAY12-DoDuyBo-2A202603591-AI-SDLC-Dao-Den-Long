@@ -37,6 +37,7 @@ jobs:
           sed -e 's#"/web/#"./web/#g' -e 's#"/node_modules/#"./node_modules/#g' web/index.html > _site/index.html
           sed -i -e "s#from '/src/#from '../src/#g" -e "s#from '/web/#from './#g" _site/web/*.js
           rm _site/web/index.html
+          cp web/sw.js web/manifest.webmanifest web/icon-192.png web/icon-512.png _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

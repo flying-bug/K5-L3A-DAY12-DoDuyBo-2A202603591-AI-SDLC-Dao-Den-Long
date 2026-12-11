@@ -111,6 +111,7 @@ body.touch #captions{bottom:220px}
 /* ---------- title screen over the attract demo ---------- */
 #fade{position:fixed;inset:0;background:#05070f;opacity:0;pointer-events:none;transition:opacity .6s ease}
 #fade.on{opacity:1}
+body .overlay.guide-bg, body.attract .overlay.guide-bg{background:url(guide-bg.jpg) center/cover no-repeat}
 body.attract .overlay{background:#0E1430a8}
 body.attract .overlay.menu-screen{background:linear-gradient(90deg,#070a18f0 0%,#0E1430c8 34%,#0E143040 62%,transparent 80%),linear-gradient(0deg,#070a18cc 0%,transparent 22%);align-items:flex-start;justify-content:center;text-align:left}
 .menu-main{margin-left:clamp(24px,7vw,120px);max-width:560px;animation:menuIn .9s ease both}
@@ -159,6 +160,7 @@ body.attract .overlay.menu-screen{background:linear-gradient(90deg,#070a18f0 0%,
 .guide li::marker{color:var(--lamp)}
 .guide b{color:var(--core)}
 .guide .ctl{color:#F5F1E6dd}
+.guide-bg .guide{background:#0E143066;text-shadow:0 1px 3px #000,0 0 8px #000c}
 kbd{display:inline-block;min-width:1.4em;padding:0 6px;margin:0 1px;border:1px solid #F2C14E99;border-bottom-width:3px;border-radius:6px;background:#1B2350;font:inherit;font-size:.9em;text-align:center;color:var(--core)}
 .tabs{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:4px 12px 0}
 .tabs .tab{font-size:calc(18px * var(--u));padding:6px 14px;border-radius:999px;border:1px solid #F2C14E88;background:#1B2350cc}
@@ -183,3 +185,7 @@ kbd{display:inline-block;min-width:1.4em;padding:0 6px;margin:0 1px;border:1px s
   .overlay:has(.guide) .quote{font-size:14px;margin:2px 8px}
 }
 @media (max-height: 430px){.menu-foot{display:none}}
+
+#nametag{position:fixed;left:0;top:0;pointer-events:none;z-index:5;font-weight:700;font-size:calc(16px * var(--u));color:var(--core);text-shadow:0 1px 3px #000,0 0 8px #000;white-space:nowrap}
+.namerow{display:flex;gap:10px;align-items:center;margin:10px 0 2px;font-size:calc(18px * var(--u))}
+.namerow input{font:inherit;padding:6px 10px;border-radius:8px;border:2px solid var(--gold);background:#0E1430cc;color:var(--text);width:9em}

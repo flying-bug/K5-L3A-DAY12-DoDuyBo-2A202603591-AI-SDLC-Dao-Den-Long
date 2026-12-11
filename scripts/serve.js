@@ -32,7 +32,7 @@ if (exportAt >= 0) {
 const portArg = argv.find((a) => /^\d+$/.test(a));
 const port = Number(portArg || process.env.PORT || 8080);
 const host = process.env.HOST || '127.0.0.1';
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.jpg': 'image/jpeg', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const allowed = ['/web/', '/src/', '/node_modules/three/build/'];
 
 function json(res, code, obj) { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); }
@@ -52,7 +52,9 @@ http.createServer((req, res) => {
     }
     return json(res, 405, { error: 'method not allowed' });
   }
-  const p = url === '/' ? '/web/index.html' : url;
+  // PWA files live in web/ but must be served from the site root (service-worker scope, manifest scope)
+  const rootFiles = ['/sw.js', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
+  const p = url === '/' ? '/web/index.html' : rootFiles.includes(url) ? `/web${url}` : url;
   const file = path.normalize(path.join(root, p));
   if (!file.startsWith(root) || !allowed.some((a) => p.startsWith(a))) { res.writeHead(404); return res.end('not found'); }
   fs.readFile(file, (err, data) => {

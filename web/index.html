@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Đèn Lồng">
+<meta name="theme-color" content="#0E1430">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>Đảo Đèn Lồng</title>
 <link rel="stylesheet" href="/web/style.css">
 </head>
@@ -37,6 +42,7 @@
       <button class="tb" data-t="interact">Thắp</button>
       <button class="tb cdb" data-t="pulse" id="tb-pulse"><span class="fill"></span>Tỏa<br>sáng</button>
       <button class="tb cdb" data-t="dash" id="tb-dash"><span class="fill"></span>Lướt</button>
+      <button class="tb" data-t="mount">Ngựa</button>
       <button class="tb big" data-t="jump">Nhảy</button>
     </div>
     <button id="tpause" aria-label="Tạm dừng">II</button>
@@ -49,5 +55,6 @@
 
 <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
 <script type="module" src="/web/main.js"></script>
+<script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
 </body>
 </html>

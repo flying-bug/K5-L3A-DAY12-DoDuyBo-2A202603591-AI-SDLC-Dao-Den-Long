@@ -100,4 +100,18 @@ const night3 = {
   surface: surface3,
 };
 
-export const NIGHTS = { 1: night1, 2: night2, 3: night3 };
+// The world is MAP_SCALE times wider than the original design (x, z only; heights, ramps' rise and the bell tower stay).
+// Pad launch speed scales too, so the flight time (and height) is unchanged and the horizontal reach grows with the map.
+export const MAP_SCALE = 1.5;
+function scaleLevel(L, k) {
+  const xz = ([x, z]) => [x * k, z * k], xyz = ([x, y, z]) => [x * k, y, z * k];
+  return {
+    ...L,
+    start: xyz(L.start), lanterns: L.lanterns.map(xyz), moteSpawns: L.moteSpawns.map(xz), shadeSpawns: L.shadeSpawns.map(xz),
+    charms: L.charms.map(xyz), centers: L.centers.map(xz),
+    pads: L.pads.map((p) => ({ ...p, pos: xyz(p.pos), vh: p.vh * k })),
+    obstacles: L.obstacles.map((o) => ({ ...o, x: o.x * k, z: o.z * k })),
+    surface: (x, z) => L.surface(x / k, z / k),
+  };
+}
+export const NIGHTS = { 1: scaleLevel(night1, MAP_SCALE), 2: scaleLevel(night2, MAP_SCALE), 3: scaleLevel(night3, MAP_SCALE) };

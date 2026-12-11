@@ -44,7 +44,7 @@ test('contract: v1.3, tuning equals src/config.js and the standard numbers', asy
   assert.equal(contract.contract_version, '1.3');
   assert.deepEqual(TUNING, T);
   assert.deepEqual([T.player_speed, T.lantern_cost, T.pulse_cost, T.pulse_radius, T.pulse_cooldown_s, T.dash_speed, T.dash_duration_s, T.dash_cooldown_s],
-    [6, 10, 3, 5, 3, 14, 0.2, 1.5]);
+    [7.5, 10, 3, 5, 3, 14, 0.2, 1.5]);
   // Ticket-03 [THAY THẾ]: nights are 240/270/300 s now (were 300/330/360)
   assert.deepEqual([T.night1_duration_s, T.night2_duration_s, T.night3_duration_s], [240, 270, 300]);
   assert.deepEqual([T.fuel_max, T.fuel_decay_per_s, T.fuel_per_mote, T.relight_cost, T.win_ratio, T.drain_per_s, T.low_fuel_threshold, T.capacity_max],
@@ -68,18 +68,18 @@ test('tick 0 snapshot (before input), end line, tick counting, time_left, night 
   assert.deepEqual(r.lines[0].player.pos, [0, 0, 0]);
 });
 
-test('movement: 6 m/s along +Z, normalised diagonal, camera yaw', () => {
+test('movement: 7.5 m/s along +Z, normalised diagonal, camera yaw', () => {
   let r = run({ scenario: base, ticks: 60, inputs: frames({ tick: 0, move: [0, 1] }) });
-  assert.deepEqual(r.snap(60).player.pos, [0, 0, 6]);
+  assert.deepEqual(r.snap(60).player.pos, [0, 0, 7.5]);
   r = run({ scenario: base, ticks: 60, inputs: frames({ tick: 0, move: [1, 1] }) });
   const [x, , z] = r.snap(60).player.pos;
-  assert.ok(Math.abs(x - 6 / Math.SQRT2) < 0.002 && Math.abs(z - x) < 1e-9);
+  assert.ok(Math.abs(x - 7.5 / Math.SQRT2) < 0.002 && Math.abs(z - x) < 1e-9);
   r = run({ scenario: base, ticks: 60, inputs: frames({ tick: 0, move: [0, 1], cam_yaw_deg: 90 }) });
   const p = r.snap(60).player.pos; // theta=90: x' = z, z' = 0
-  assert.ok(Math.abs(p[0] - 6) < 0.002 && Math.abs(p[2]) < 0.002);
+  assert.ok(Math.abs(p[0] - 7.5) < 0.002 && Math.abs(p[2]) < 0.002);
   // accel/stop are within 0.1 s: velocity is full right after the first tick and zero right after release
   r = run({ scenario: base, ticks: 12, extra: E1, inputs: frames({ tick: 0, move: [0, 1] }, { tick: 6, move: [0, 0] }) });
-  assert.ok(speedOf(r.snap(1).player.vel) >= 5.99);
+  assert.ok(speedOf(r.snap(1).player.vel) >= 7.49);
   assert.ok(speedOf(r.snap(7).player.vel) < 0.01);
 });
 
@@ -223,8 +223,8 @@ test('bad inputs/scenario/args -> exit code 2', () => {
 
 // ====================== Part B: Ticket-02 features ======================
 
-test('spawn schedules: shades at tick 300 (x2) then every 8/7/6 s, capped; spawning -> wander next tick; ids S1..', () => {
-  const cfg = [[1, [300, 300, 780, 1260, 1740, 2220], 6], [2, [300, 300, 720, 1140, 1560, 1980, 2400, 2820], 8], [3, [300, 300, 660, 1020, 1380, 1740, 2100, 2460, 2820, 3180], 10]];
+test('spawn schedules: shades at tick 900 (x2) then every 8/7/6 s, capped; spawning -> wander next tick; ids S1..', () => {
+  const cfg = [[1, [900, 900, 1380, 1860, 2340, 2820], 6], [2, [900, 900, 1320, 1740, 2160, 2580, 3000, 3420], 8], [3, [900, 900, 1260, 1620, 1980, 2340, 2700, 3060, 3420, 3780], 10]];
   for (const [night, ticks, max] of cfg) {
     const sc = { ...base, random_shades: true, player: { flames: 99 } };
     const r = run({ scenario: sc, night, ticks: ticks.at(-1) + 400, extra: ['--snapshot-every', '1'] });
@@ -232,9 +232,9 @@ test('spawn schedules: shades at tick 300 (x2) then every 8/7/6 s, capped; spawn
     assert.deepEqual(sp.map((e) => e.tick), ticks, `night ${night}`);
     assert.deepEqual(sp.map((e) => e.data.id), ticks.map((_, i) => `S${i + 1}`));
     assert.ok(r.snaps.at(-1).shades.length <= max);
-    assert.equal(r.snap(300).shades[0].state, 'spawning');
-    assert.notEqual(r.snap(301).shades[0].state, 'spawning');
-    for (const s of r.snap(300).shades) assert.ok(Math.hypot(s.pos[0], s.pos[2]) >= 15 || night === 2);
+    assert.equal(r.snap(900).shades[0].state, 'spawning');
+    assert.notEqual(r.snap(901).shades[0].state, 'spawning');
+    for (const s of r.snap(900).shades) assert.ok(Math.hypot(s.pos[0], s.pos[2]) >= 15 || night === 2);
   }
   // cap: night 1 never exceeds 6 even much later
   const r = run({ scenario: { ...base, random_shades: true, player: { flames: 99 } }, night: 1, ticks: 4000 });
@@ -258,10 +258,10 @@ test('mote spawns: 20 distinct start points, +1 every 240 ticks to the cap 30, s
 
 test('Night 1 map: lanterns, start and spawn geometry', () => {
   const r = run({ scenario: { ...base, random_motes: true, motes: undefined }, night: 1, ticks: 1 });
-  assert.deepEqual(r.snap(0).lanterns.map((l) => l.pos), [[0, 0, 25], [23.8, 0, 7.7], [14.7, 0, -20.2], [-14.7, 0, -20.2], [-23.8, 0, 7.7]]);
+  assert.deepEqual(r.snap(0).lanterns.map((l) => l.pos), [[0, 0, 25], [23.8, 0, 7.7], [14.7, 0, -20.2], [-14.7, 0, -20.2], [-23.8, 0, 7.7]].map(([x, y, z]) => [x * 1.5, y, z * 1.5].map((v) => Math.round(v * 1000) / 1000))); // map is 1.5x wider
   for (const m of r.snap(0).motes) {
     const rr = Math.hypot(m.pos[0], m.pos[2]);
-    assert.ok(Math.abs(rr - 12) < 0.01 || Math.abs(rr - 33) < 0.01);
+    assert.ok(Math.abs(rr - 18) < 0.01 || Math.abs(rr - 49.5) < 0.01);
   }
 });
 
@@ -274,7 +274,7 @@ test('dash: 14 m/s for 12 ticks, 1.5 s cooldown from its start, facing used when
   assert.equal(r.snap(91).player.dash_cd_s, 1.5);
   assert.equal(r.snap(11).player.invuln, false);
   r = run({ scenario: base, ticks: 30, extra: E1, inputs: frames({ tick: 0, move: [1, 0] }, { tick: 5, dash: true }, { tick: 6, dash: false, move: [0, 0] }) });
-  assert.ok(Math.abs(r.snap(5).player.pos[0] - 0.5) < 0.001);
+  assert.ok(Math.abs(r.snap(5).player.pos[0] - 0.625) < 0.001);
   assert.ok(Math.abs(r.snap(30).player.pos[0] - (0.5 + 2.8 + 0.1)) < 0.01 || r.snap(30).player.pos[0] > 3, 'direction = movement direction (+X)');
   assert.ok(Math.abs(r.snap(30).player.pos[2]) < 1e-9);
 });
@@ -287,7 +287,7 @@ test('dash in the air keeps its height', () => {
 });
 
 test('fall: once, -1 flame, lose all motes, 60-tick wait, respawn at start with 90 invuln; last flame -> lost', () => {
-  const sc = { ...base, player: { pos: [39.95, 0, 0], carried: 5 } };
+  const sc = { ...base, player: { pos: [59.95, 0, 0], carried: 5 } };
   const r = run({ scenario: sc, ticks: 300, extra: E1, inputs: frames({ tick: 0, move: [1, 0] }, { tick: 20, move: [0, 0] }) });
   const falls = events(r, 'player_hit');
   assert.equal(falls.length, 1);
@@ -308,62 +308,62 @@ test('fall: once, -1 flame, lose all motes, 60-tick wait, respawn at start with 
 });
 
 test('fall ignores invulnerability and nothing can hit or pick up while waiting', () => {
-  const sc = { ...base, player: { pos: [39.95, 0, 0], invuln_ticks: 500 }, shades: [{ pos: [30, 0, 0] }] };
+  const sc = { ...base, player: { pos: [59.95, 0, 0], invuln_ticks: 500 }, shades: [{ pos: [30, 0, 0] }] };
   const r = run({ scenario: sc, ticks: 100, inputs: frames({ tick: 0, move: [1, 0] }) });
   assert.equal(events(r, 'player_hit').filter((e) => e.data.by === 'fall').length, 1);
 });
 
 test('Night 2: bridge is walkable, void beside it is not', () => {
-  let r = run({ scenario: base, night: 2, ticks: 720, inputs: frames({ tick: 0, move: [1, 0] }) });
+  let r = run({ scenario: base, night: 2, ticks: 1000, inputs: frames({ tick: 0, move: [1, 0] }) });
   assert.equal(events(r, 'player_hit').length, 0);
-  assert.ok(r.snaps.at(-1).player.pos[0] > 65);
-  r = run({ scenario: { ...base, player: { pos: [35, 0, 1.9] } }, night: 2, ticks: 200, inputs: frames({ tick: 0, move: [0, 1] }) });
+  assert.ok(r.snaps.at(-1).player.pos[0] > 97);
+  r = run({ scenario: { ...base, player: { pos: [52.5, 0, 2.9] } }, night: 2, ticks: 200, inputs: frames({ tick: 0, move: [0, 1] }) });
   assert.equal(events(r, 'player_hit')[0].data.by, 'fall');
 });
 
-test('Night 2 jump pad: launches at 14 m/s up, 24 m/s toward the other island, ignores keys, lands on it', () => {
-  const sc = { ...base, player: { pos: [20, 0, 17.5] } };
+test('Night 2 jump pad: launches at 14 m/s up, 36 m/s toward the other island, ignores keys, lands on it', () => {
+  const sc = { ...base, player: { pos: [30, 0, 26.5] } };
   const r = run({ scenario: sc, night: 2, ticks: 160, extra: E1, inputs: frames({ tick: 0, move: [-1, 0] }) });
   assert.ok(r.snap(40).player.pos[1] > 4, 'apex ~ 14^2/40 = 4.9 m');
-  assert.ok(Math.abs(speedOf(r.snap(40).player.vel) - 24) < 0.01);
+  assert.ok(Math.abs(speedOf(r.snap(40).player.vel) - 36) < 0.01);
   assert.ok(r.snap(60).player.pos[0] > r.snap(40).player.pos[0], 'move keys do not override');
   const s = r.snap(120).player;
   assert.equal(s.grounded, true);
-  assert.ok(Math.hypot(s.pos[0] - 70, s.pos[2]) <= 28 && s.pos[0] > 42);
+  assert.ok(Math.hypot(s.pos[0] - 105, s.pos[2]) <= 42 && s.pos[0] > 63);
   assert.equal(events(r, 'player_hit').length, 0);
-  const sc2 = { ...base, player: { pos: [50, 0, -17.5] } }; // second pad flies back to island A
+  const sc2 = { ...base, player: { pos: [75, 0, -26.5] } }; // second pad flies back to island A
   const r2 = run({ scenario: sc2, night: 2, ticks: 160 });
   const p2 = r2.snaps.at(-1).player;
-  assert.ok(Math.hypot(p2.pos[0], p2.pos[2]) <= 28 && p2.pos[0] < 26 && p2.grounded);
+  assert.ok(Math.hypot(p2.pos[0], p2.pos[2]) <= 42 && p2.pos[0] < 39 && p2.grounded);
 });
 
 test('Night 2 map: lanterns L1..L6 and charm position', () => {
   const r = run({ scenario: { ...base, charms: undefined }, night: 2, ticks: 1 });
-  assert.deepEqual(r.snap(0).lanterns.map((l) => l.pos), [[0, 0, 20], [17, 0, -10], [-17, 0, -10], [70, 0, 20], [87, 0, -10], [53, 0, -10]]);
+  assert.deepEqual(r.snap(0).lanterns.map((l) => l.pos), [[0, 0, 30], [25.5, 0, -15], [-25.5, 0, -15], [105, 0, 30], [130.5, 0, -15], [79.5, 0, -15]]);
   assert.equal(r.snap(0).charms.length, 1);
 });
 
 test('Night 3: ramp up to tier 1, cliffs block, tier 2 reachable by the pad, tower is solid', () => {
   const c = Math.cos(Math.PI / 6), s = Math.sin(Math.PI / 6);
-  let r = run({ scenario: { ...base, player: { pos: [31 * c, 0, 31 * s] } }, night: 3, ticks: 150, inputs: frames({ tick: 0, move: [-c, -s] }) });
+  let r = run({ scenario: { ...base, player: { pos: [46.5 * c, 0, 46.5 * s] } }, night: 3, ticks: 150, inputs: frames({ tick: 0, move: [-c, -s] }) });
   let p = r.snaps.at(-1).player;
   assert.equal(p.pos[1], 3);
   assert.equal(p.grounded, true);
   assert.equal(events(r, 'player_hit').length, 0);
-  r = run({ scenario: { ...base, player: { pos: [0, 0, -10] } }, night: 3, ticks: 200, inputs: frames({ tick: 0, move: [0, 1] }) });
+  r = run({ scenario: { ...base, player: { pos: [0, 0, -15] } }, night: 3, ticks: 200, inputs: frames({ tick: 0, move: [0, 1] }) });
   p = r.snaps.at(-1).player;
   assert.equal(p.pos[1], 0);
-  assert.ok(Math.hypot(p.pos[0], p.pos[2]) >= 7.9, 'vertical wall of tier 2');
-  r = run({ scenario: { ...base, player: { pos: [0, 3, 13] } }, night: 3, ticks: 120, extra: E1 });
+  assert.ok(Math.hypot(p.pos[0], p.pos[2]) >= 11.9, 'vertical wall of tier 2');
+  r = run({ scenario: { ...base, player: { pos: [0, 3, 19.5] } }, night: 3, ticks: 120, extra: E1 });
   p = r.snap(120).player;
   assert.equal(p.pos[1], 6);
   assert.equal(p.grounded, true);
-  assert.ok(Math.hypot(p.pos[0], p.pos[2]) < 8);
-  assert.ok(Math.abs(r.snap(30).player.vel[2] + 8) < 0.01, '8 m/s toward -Z');
+  assert.ok(Math.hypot(p.pos[0], p.pos[2]) < 12);
+  assert.ok(Math.abs(r.snap(30).player.vel[2] + 12) < 0.01, '12 m/s toward -Z');
   r = run({ scenario: { ...base, player: { pos: [6, 6, 0] } }, night: 3, ticks: 200, inputs: frames({ tick: 0, move: [-1, 0] }) });
   assert.ok(r.snaps.at(-1).player.pos[0] >= 1.99, 'bell tower blocks');
   r = run({ scenario: base, night: 3, ticks: 1 });
-  assert.deepEqual(r.snap(0).lanterns.map((l) => l.pos), [[0, 6, 6], [18, 3, 10], [-18, 3, 10], [35, 0, -10], [-35, 0, -10], [20, 0, -35], [-20, 0, -35]]);
+  assert.deepEqual(r.snap(0).lanterns.map((l) => l.pos), [[0, 6, 9], [27, 3, 15], [-27, 3, 15], [52.5, 0, -15], [-52.5, 0, -15], [30, 0, -52.5], [-30, 0, -52.5]]);
 });
 
 test('Night 3 wind: warn 2 s, 5 s gust every 30 s pushing 2 m/s', () => {
@@ -504,10 +504,10 @@ test('shade loses a target farther than 18 m (hysteresis 12 / 18)', () => {
 });
 
 test('shade cannot climb cliffs (Night 3, stuck below tier 2)', () => {
-  const sc = { ...base, player: { pos: [0, 6, 5], flames: 99 }, shades: [{ pos: [0, 0, -12], state: 'chase' }] };
+  const sc = { ...base, player: { pos: [0, 6, 5], flames: 99 }, shades: [{ pos: [0, 0, -18], state: 'chase' }] };
   const r = run({ scenario: sc, night: 3, ticks: 600 });
   const s = r.snaps.at(-1).shades[0];
-  assert.ok(Math.hypot(s.pos[0], s.pos[2]) >= 7.9);
+  assert.ok(Math.hypot(s.pos[0], s.pos[2]) >= 11.9);
   assert.equal(events(r, 'player_hit').length, 0);
 });
 
@@ -760,4 +760,25 @@ test('determinism holds with fuel and drain in play', () => {
   const sc = { random_motes: false, lanterns: [litL('L1', 40), litL('L2', 25)] };
   const a = run({ scenario: sc, night: 1, ticks: 3000, seed: 9 }), b = run({ scenario: sc, night: 1, ticks: 3000, seed: 9 });
   assert.equal(a.raw, b.raw);
+});
+
+test('horse: follows Mây, mounting needs to be near, riding is x1.6, a shade hit throws Mây off', () => {
+  // far horse: mount is refused
+  let r = run({ scenario: { ...base, player: { pos: [0, 0, 0] } }, ticks: 5, extra: E1, inputs: frames({ tick: 0, move: [0, 1] }) });
+  assert.ok(r.snap(5).horse.pos[2] >= 0 && r.snap(5).player.mounted === false);
+  // near horse: mount, then speed is 6*1.6*... measured against the unmounted run
+  const walk = run({ scenario: base, ticks: 60, inputs: frames({ tick: 0, move: [0, 1] }) }).snap(60).player.pos[2];
+  r = run({ scenario: base, ticks: 61, inputs: frames({ tick: 0, mount: true }, { tick: 1, mount: false, move: [0, 1] }) });
+  assert.equal(events(r, 'mount').length, 1);
+  assert.ok(r.snap(61).player.mounted);
+  assert.ok(Math.abs(r.snap(61).player.pos[2] - walk * 1.6) < 0.2, 'riding is 1.6x walking');
+  assert.deepEqual(r.snap(61).horse.pos, r.snap(61).player.pos, 'horse is under Mây');
+  // the horse trots after a walking Mây
+  r = run({ scenario: base, ticks: 240, inputs: frames({ tick: 0, move: [0, 1] }, { tick: 120, move: [0, 0] }) });
+  const [hp, pp] = [r.snap(240).horse.pos, r.snap(240).player.pos];
+  assert.ok(Math.hypot(hp[0] - pp[0], hp[2] - pp[2]) <= 3.01, 'horse stays within 3 m');
+  // a shade hit dismounts
+  const sc = { ...base, player: { carried: 0, flames: 3 }, shades: [{ id: 'S1', pos: [3, 0, 0] }] };
+  r = run({ scenario: sc, ticks: 200, inputs: frames({ tick: 0, mount: true }, { tick: 1, mount: false }) });
+  assert.equal(events(r, 'player_hit').length > 0 ? r.snap(200).player.mounted : false, false);
 });

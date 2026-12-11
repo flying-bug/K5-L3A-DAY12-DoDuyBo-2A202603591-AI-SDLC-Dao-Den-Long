@@ -1,7 +1,7 @@
 // Single source of truth for tuning (Ticket-02 standard numbers). game.contract.json "tuning" must match
 // (tests/headless.test.js checks). Units: metres, seconds; logic runs at 60 ticks/s.
 export const TUNING = {
-  player_speed: 6.0,
+  player_speed: 7.5,
   carry_capacity: 10,
   lantern_cost: 10,
   lantern_count_night1: 5,
@@ -63,7 +63,7 @@ export const WORLD = {
   shade_lose: 18,
   shade_wander_speed: 2.0, // [assumption]
   shade_night3_speed: 4.5,
-  shade_first_spawn_tick: 300,
+  shade_first_spawn_tick: 900,
   shade_min_player_dist: 15,
   expel_ticks: 30,
   drain_radius: 2, // shade stops this close (XZ) to a weak lantern and starts draining
@@ -73,7 +73,7 @@ export const WORLD = {
   charm_speed: 7.2,
   charm_respawn_ticks: 2700,
   dash_charm_ticks_note: 'with charm: no cooldown, still 14 m/s for 12 ticks',
-  drifter_speed: 7,
+  drifter_speed: 6.5,
   drifter_idle_speed: 2,
   drifter_max: 2,
   drifter_every_ticks: 1200,
@@ -88,4 +88,8 @@ export const WORLD = {
   wind_warn_ticks: 120,
   wind_ticks: 300,
   wind_speed: 2,
+  horse_speed_mult: 1.6, // riding: player speed x1.6
+  horse_follow_speed: 8,
+  horse_follow_dist: 3, // the pet keeps this far from Mây
+  mount_radius: 3.5,
 };

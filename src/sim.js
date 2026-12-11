@@ -42,7 +42,7 @@ export class Sim {
     this.score = 0;
     this.events = [];
     this.timeLeft = Math.round((scenario.time_left_s ?? T[this.L.duration_key]) * 60);
-    this.prev = { jump: false, interact: false, pulse: false, dash: false, pause: false };
+    this.prev = { jump: false, interact: false, pulse: false, dash: false, pause: false, mount: false };
 
     // ---- player
     const p = scenario.player || {};
@@ -58,7 +58,11 @@ export class Sim {
       invuln: p.invuln_ticks ?? 0, dashCd: p.dash_cd_ticks ?? 0, dashLeft: 0, dashDir: [0, 1],
       pulseCd: p.pulse_cd_ticks ?? 0, charm: p.charm_ticks ?? 0, fall: 0,
       lights: p.successful_lights ?? 0, // successful_lights: grows the carry capacity
+      mounted: false,
     };
+    // ---- horse (pet): follows Mây, can be ridden for a speed boost
+    this.horse = { pos: [pos[0] + 2, pos[1], pos[2] + 2] };
+    if (this.L.surface(this.horse.pos[0], this.horse.pos[2]) === null) this.horse.pos = [...pos];
 
     // ---- lanterns
     this.lanterns = this.L.lanterns.map((lp, i) => ({ id: `L${i + 1}`, pos: [...lp], lit: false, deposited: 0, fuel: 0, ever: false, relit: 0 }));
@@ -210,8 +214,9 @@ export class Sim {
     const e = {
       jump: !!input.jump && !pr.jump, interact: !!input.interact && !pr.interact,
       pulse: !!input.pulse && !pr.pulse, dash: !!input.dash && !pr.dash, pause: !!input.pause && !pr.pause,
+      mount: !!input.mount && !pr.mount,
     };
-    pr.jump = !!input.jump; pr.interact = !!input.interact; pr.pulse = !!input.pulse; pr.dash = !!input.dash; pr.pause = !!input.pause;
+    pr.jump = !!input.jump; pr.interact = !!input.interact; pr.pulse = !!input.pulse; pr.dash = !!input.dash; pr.pause = !!input.pause; pr.mount = !!input.mount;
 
     // 1. input / pause
     if (this.state === 'paused') {
@@ -250,7 +255,8 @@ export class Sim {
     }
 
     // 3. player movement (+ fall check)
-    if (P.fall === 0) this._playerMove(input, e);
+    if (P.fall === 0) { if (e.mount) this._toggleMount(); this._playerMove(input, e); }
+    this._horseStep();
 
     // 4. pickups
     if (P.fall === 0 && !this.bench) this._pickups();
@@ -302,6 +308,25 @@ export class Sim {
     P.pos[1] = this.L.surface(P.pos[0], P.pos[2]) ?? 0;
     P.vel = [0, 0, 0]; P.vy = 0; P.grounded = true; P.launched = false; P.dashLeft = 0;
     P.invuln = W.invuln_ticks;
+    P.mounted = false;
+    this.horse.pos = [P.pos[0] + 2, P.pos[1], P.pos[2] + 2];
+    if (this.L.surface(this.horse.pos[0], this.horse.pos[2]) === null) this.horse.pos = [...P.pos];
+  }
+
+  _toggleMount() {
+    const P = this.player, H = this.horse;
+    if (P.mounted) { P.mounted = false; H.pos = [...P.pos]; this._emit('dismount', {}); }
+    else if (P.grounded && d2(H.pos, P.pos) <= W.mount_radius) { P.mounted = true; this._emit('mount', {}); }
+  }
+
+  _horseStep() {
+    const P = this.player, H = this.horse;
+    if (P.mounted) { H.pos = [...P.pos]; return; }
+    const dx = P.pos[0] - H.pos[0], dz = P.pos[2] - H.pos[2], d = Math.hypot(dx, dz);
+    if (d <= W.horse_follow_dist) return;
+    const step = Math.min(W.horse_follow_speed * DT, d - W.horse_follow_dist);
+    const x = H.pos[0] + (dx / d) * step, z = H.pos[2] + (dz / d) * step, y = this.L.surface(x, z);
+    if (y !== null) H.pos = [x, y, z]; // shortcut: ignores obstacles and ramps limits, upgrade if the horse clips a tower
   }
 
   _playerMove(input, e) {
@@ -328,7 +353,7 @@ export class Sim {
     const dashing = P.dashLeft > 0;
     if (dashing) { vx = P.dashDir[0] * T.dash_speed; vz = P.dashDir[1] * T.dash_speed; P.dashLeft -= 1; }
     else if (P.launched) { vx = P.launchV[0]; vz = P.launchV[1]; }
-    else { const sp = P.charm > 0 ? W.charm_speed : T.player_speed; vx = wx * sp; vz = wz * sp; }
+    else { const sp = (P.charm > 0 ? W.charm_speed : T.player_speed) * (P.mounted ? W.horse_speed_mult : 1); vx = wx * sp; vz = wz * sp; }
     let ex = 0, ez = 0;
     if (this.wind.active) {
       const a = (this.wind.dir * Math.PI) / 180;
@@ -632,6 +657,7 @@ export class Sim {
       if (d2(s.pos, P.pos) > T.shade_hit_radius) continue;
       if (Math.abs(P.pos[1] - (s.pos[1] - W.shade_center_y)) > W.mote_hit_height) continue;
       P.flames -= 1;
+      P.mounted = false; this.horse.pos = [...P.pos]; // a hit throws Mây off the horse
       const dropped = Math.floor(P.carried * T.hit_drop_ratio);
       P.carried -= dropped;
       this._dropMotes(P.pos, dropped);
@@ -690,10 +716,11 @@ export class Sim {
       time_left_s: r3(Math.max(0, this.timeLeft) / 60), score: this.score,
       wind: { active: this.wind.active, dir_deg: r3(this.wind.dir) },
       player: {
-        pos: r3v(P.pos), vel: r3v(P.vel), grounded: P.grounded, invuln: P.invuln > 0,
+        pos: r3v(P.pos), vel: r3v(P.vel), grounded: P.grounded, mounted: P.mounted, invuln: P.invuln > 0,
         dash_cd_s: sec(P.dashCd), pulse_cd_s: sec(P.pulseCd), charm_s: sec(P.charm),
         flames: P.flames, carried: P.carried, capacity: this.capacity,
       },
+      horse: { pos: r3v(this.horse.pos) },
       lanterns: this.lanterns.map((l) => ({ id: l.id, pos: r3v(l.pos), lit: l.lit, deposited: l.deposited, fuel: fuelOut(l.fuel), ever_lit: l.ever, relit_count: l.relit })),
       shades: this.shades.map((s) => ({
         id: s.id, pos: r3v(s.pos), state: s.state, ...(s.state === 'drain' ? { target_lantern_id: s.target } : {}),
