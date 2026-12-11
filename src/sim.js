@@ -35,6 +35,7 @@ export class Sim {
     this.L = NIGHTS[night];
     if (!this.L) throw new Error(`unknown night ${night}`);
     this.night = night;
+    this.fox = !!scenario.fox; // fox mode: shades merge into multi-tailed foxes
     this.pet = scenario.pet ?? 'horse'; // 'horse' | 'pig' | 'buffalo' (only the buffalo rams)
     this.rng = mulberry32(seed);
     this.tick = 0; // all steps, including paused ones
@@ -100,7 +101,8 @@ export class Sim {
     this.shadeSeq = 0;
     this.shades = [];
     this.randomShades = scenario.random_shades !== false;
-    for (const s of scenario.shades || []) this._addShade(s.pos, s.id, s.state, s.state_ticks_left, s.target_lantern_id);
+    for (const s of scenario.shades || []) { const sh = this._addShade(s.pos, s.id, s.state, s.state_ticks_left, s.target_lantern_id); if (s.tails) sh.tails = s.tails; }
+    this.snowballs = []; this.snowSeq = 0;
 
     // ---- drifters
     this.drifterSeq = 0;
@@ -130,7 +132,7 @@ export class Sim {
     const s = {
       id, pos: [pos[0], g + W.shade_center_y, pos[2]], state,
       spawnLeft: 0, stun: 0, pushLeft: 0, pushDir: [1, 0], recoilLeft: 0, recoilDir: [1, 0],
-      expel: 0, expelFrom: null, heading: this.rng() * Math.PI * 2, wanderT: 0, target, drainT: 0,
+      expel: 0, expelFrom: null, heading: this.rng() * Math.PI * 2, wanderT: 0, target, drainT: 0, tails: 1,
     };
     if (state === 'spawning') s.spawnLeft = ticksLeft ?? 1;
     if (state === 'stunned') s.stun = ticksLeft ?? W.stun_ticks;
@@ -274,6 +276,7 @@ export class Sim {
 
     // 8. enemies move
     this._moveShades();
+    if (this.fox) { this._mergeShades(); this._snowballs(); }
     this._moveDrifters();
 
     // 9. touches
@@ -499,18 +502,65 @@ export class Sim {
     }
   }
 
+  _throwSnowball(s, dx, dz, d) {
+    const l = d > 1e-9 ? d : 1;
+    this.snowballs.push({ id: `B${++this.snowSeq}`, pos: [s.pos[0], this.L.surface(s.pos[0], s.pos[2]) ?? 0, s.pos[2]], dir: [dx / l, dz / l], left: W.snow_range });
+    this._emit('snowball', { id: s.id });
+  }
+
+  // slow rolling snowballs: reaching Mây on the ground kills her (ignores invulnerability)
+  _snowballs() {
+    const P = this.player;
+    const keep = [];
+    for (const b of this.snowballs) {
+      const step = Math.min(W.snow_speed * DT, b.left);
+      b.pos[0] += b.dir[0] * step; b.pos[2] += b.dir[1] * step; b.left -= step;
+      const g = this.L.surface(b.pos[0], b.pos[2]);
+      if (g === null || b.left <= 1e-9) continue; // rolled off the island or ran out of range
+      b.pos[1] = g;
+      if (P.fall === 0 && d2(b.pos, P.pos) <= W.snow_r + 0.3 && P.pos[1] - g < W.snow_r) {
+        P.flames = 0;
+        this._emit('player_hit', { by: 'snowball', flames: 0, dropped: 0 });
+        continue;
+      }
+      keep.push(b);
+    }
+    this.snowballs = keep;
+  }
+
+  _stunTicks(s, base) { return Math.max(1, Math.round(base / (1 + W.tail_stun_per * (s.tails - 1)))); }
+
+  // fox mode: two free shades that touch merge into one with the sum of their tails (max 9)
+  _mergeShades() {
+    const ok = (s) => s.state === 'wander' || s.state === 'chase';
+    const gone = new Set();
+    for (let i = 0; i < this.shades.length; i++) {
+      const a = this.shades[i];
+      if (gone.has(a) || !ok(a)) continue;
+      for (let j = i + 1; j < this.shades.length; j++) {
+        const b = this.shades[j];
+        if (gone.has(b) || !ok(b) || d2(a.pos, b.pos) > W.merge_radius) continue;
+        a.tails = Math.min(W.max_tails, a.tails + b.tails);
+        gone.add(b);
+        this._emit('fox_merge', { id: a.id, tails: a.tails });
+      }
+    }
+    if (gone.size) this.shades = this.shades.filter((s) => !gone.has(s));
+  }
+
   _ram() {
     const P = this.player;
     if (!P.mounted || this.pet !== 'buffalo' || Math.hypot(P.vel[0], P.vel[2]) < W.ram_min_speed) return;
     const ids = [];
     for (const s of this.shades) {
       if (s.state !== 'wander' && s.state !== 'chase' && s.state !== 'drain') continue;
+      if (s.tails >= W.max_tails) continue; // a nine-tailed fox cannot be rammed
       if (d2(s.pos, P.pos) > W.ram_radius || Math.abs(P.pos[1] - (s.pos[1] - W.shade_center_y)) > W.mote_hit_height) continue;
       let dx = s.pos[0] - P.pos[0], dz = s.pos[2] - P.pos[2];
       const d = Math.hypot(dx, dz);
       if (d < 1e-9) { dx = P.face[0]; dz = P.face[1]; } else { dx /= d; dz /= d; }
       this.score += s.state === 'drain' ? T.score.per_stun_drain : T.score.per_stun;
-      s.state = 'stunned'; s.stun = W.ram_stun_ticks; s.pushLeft = W.stun_push_ticks; s.pushDir = [dx, dz]; s.recoilLeft = 0;
+      s.state = 'stunned'; s.stun = this._stunTicks(s, W.ram_stun_ticks); s.pushLeft = W.stun_push_ticks; s.pushDir = [dx, dz]; s.recoilLeft = 0;
       ids.push(s.id);
     }
     if (ids.length) this._emit('ram', { stunned_ids: ids });
@@ -532,7 +582,7 @@ export class Sim {
       let dx = s.pos[0] - P.pos[0], dz = s.pos[2] - P.pos[2];
       const d = Math.hypot(dx, dz);
       if (d < 1e-9) { dx = 1; dz = 0; } else { dx /= d; dz /= d; }
-      s.state = 'stunned'; s.stun = Math.round(T.pulse_stun_s * 60);
+      s.state = 'stunned'; s.stun = this._stunTicks(s, Math.round(T.pulse_stun_s * 60));
       s.pushLeft = W.stun_push_ticks; s.pushDir = [dx, dz];
       s.recoilLeft = 0;
     }
@@ -578,7 +628,13 @@ export class Sim {
       if (s.state === 'wander' && dp <= W.shade_detect) s.state = 'chase';
       else if (s.state === 'chase' && dp > W.shade_lose) { s.state = 'wander'; s.wanderT = 0; }
       if (s.expel > 0 || s.state === 'spawning' || s.state === 'drain') continue;
-      const speed = this.L.shadeSpeed; // 4.0 (Night 3: 4.5)
+      if (this.fox && s.tails >= W.max_tails && s.state === 'chase') { // nine tails: wind up, then roll a snowball at Mây
+        if (s.windup > 0) { if (--s.windup === 0) this._throwSnowball(s, dxp, dzp, dp); continue; }
+        if (s.snowCd === undefined) s.snowCd = 90; // first throw soon after it starts chasing
+        if (s.snowCd > 0) s.snowCd -= 1;
+        else if (dp <= W.snow_detect && dp > 4) { s.windup = W.snow_windup; s.snowCd = W.snow_cd_ticks; this._emit('snow_charge', { id: s.id }); continue; }
+      }
+      const speed = this.L.shadeSpeed * (1 + W.tail_speed_per * (s.tails - 1)); // 4.0 (Night 3: 4.5), faster with more tails
       if (s.state === 'chase') {
         if (dp > 1e-9) {
           const step = Math.min(dp, (speed * DT));
@@ -672,8 +728,9 @@ export class Sim {
       if (P.invuln > 0) return; // one flame per tick; invulnerable Mây ignores touches
       if (s.state !== 'wander' && s.state !== 'chase') continue;
       if (s.expel > 0) continue;
-      if (d2(s.pos, P.pos) > T.shade_hit_radius) continue;
+      if (d2(s.pos, P.pos) > T.shade_hit_radius * (1 + W.tail_hit_per * (s.tails - 1))) continue;
       if (Math.abs(P.pos[1] - (s.pos[1] - W.shade_center_y)) > W.mote_hit_height) continue;
+      if (s.tails >= W.max_tails && P.mounted && this.pet === 'buffalo') this._emit('fox_bite', { id: s.id }); // a nine-tailed fox bites the buffalo
       P.flames -= 1;
       P.mounted = false; this.horse.pos = [...P.pos]; // a hit throws Mây off the horse
       const dropped = Math.floor(P.carried * T.hit_drop_ratio);
@@ -739,9 +796,10 @@ export class Sim {
         flames: P.flames, carried: P.carried, capacity: this.capacity,
       },
       horse: { pos: r3v(this.horse.pos) },
+      ...(this.fox ? { snowballs: this.snowballs.map((b) => ({ id: b.id, pos: r3v(b.pos) })) } : {}),
       lanterns: this.lanterns.map((l) => ({ id: l.id, pos: r3v(l.pos), lit: l.lit, deposited: l.deposited, fuel: fuelOut(l.fuel), ever_lit: l.ever, relit_count: l.relit })),
       shades: this.shades.map((s) => ({
-        id: s.id, pos: r3v(s.pos), state: s.state, ...(s.state === 'drain' ? { target_lantern_id: s.target } : {}),
+        id: s.id, pos: r3v(s.pos), state: s.state, ...(this.fox ? { tails: s.tails } : {}), ...(s.state === 'drain' ? { target_lantern_id: s.target } : {}),
         state_ticks_left: s.state === 'stunned' ? s.stun : s.state === 'recoil' ? s.recoilLeft : s.state === 'spawning' ? s.spawnLeft : 0,
       })),
       motes: this.motes.map((m) => ({ id: m.id, pos: r3v(m.pos), kind: m.kind, ttl_s: m.kind === 'dropped' ? sec(m.ttl) : null })),

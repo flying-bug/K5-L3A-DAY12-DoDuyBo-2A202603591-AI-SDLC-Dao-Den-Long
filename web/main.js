@@ -200,15 +200,27 @@ function makePlayer() {
   const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.36, 0.42, 4, 10), shirt); body.position.y = 0.98;
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 12), skin); head.position.y = 1.55;
   let hat = new THREE.Mesh(new THREE.ConeGeometry(0.85, 0.55, 18), mat(C.sand)); hat.position.y = 1.95;
-  if (alt) { // white-haired boy: a tuft of hair instead of the conical hat
+  if (alt) { // white-haired boy: hair on top, behind and in a fringe over the forehead; the face stays open at the front
     const hairM = mat(0xfff6e2, { emissive: 0x4a4538 });
-    hat = new THREE.Group(); hat.position.y = 1.62;
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.37, 14, 12), hairM); cap.scale.set(1, 0.95, 1.05); hat.add(cap);
-    for (const [x, z, r] of [[-0.3, 0.1, 0.5], [0.3, 0.1, -0.5], [0, -0.32, 0], [0, 0.34, 0.2]]) { const t = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.32, 6), hairM); t.position.set(x, 0.08, z); t.rotation.z = r; hat.add(t); }
+    hat = new THREE.Group(); hat.position.y = 1.55;
+    const top = new THREE.Mesh(new THREE.SphereGeometry(0.36, 14, 10, 0, Math.PI * 2, 0, 1.45), hairM); top.position.set(0, 0.07, -0.01); hat.add(top);
+    const back = new THREE.Mesh(new THREE.SphereGeometry(0.33, 14, 10), hairM); back.position.set(0, 0.0, -0.1); hat.add(back);
+    for (const [x, r] of [[-0.2, 0.25], [-0.1, 0.1], [0, 0], [0.1, -0.1], [0.2, -0.25]]) { // fringe
+      const f = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.2, 5), hairM); f.position.set(x, 0.17, 0.25); f.rotation.set(Math.PI - 0.25, 0, r); hat.add(f);
+    }
   }
   const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.09, 8, 16), scarfMat); scarf.rotation.x = Math.PI / 2; scarf.position.y = 1.3;
   inner.add(body, head, hat, scarf);
-  if (alt) { const eyeM = basic(0x2a1a14); for (const x of [-0.11, 0.11]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 6), eyeM); e.position.set(x, 1.57, 0.28); inner.add(e); } }
+  if (alt) { // face (the camera mostly sees the back, but it shows when the boy turns or in the menu)
+    const eyeM = basic(0x3a2418), glint = basic(0xffffff), skinDeep = basic(0xffb3a8), brow = basic(0x6b5a48);
+    for (const x of [-1, 1]) {
+      const e = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), eyeM); e.scale.set(1, 1.35, 0.6); e.position.set(0.115 * x, 1.56, 0.282); inner.add(e);
+      const gl = new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 6), glint); gl.position.set(0.105 * x, 1.575, 0.305); inner.add(gl);
+      const br = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.016, 0.02), brow); br.position.set(0.115 * x, 1.635, 0.278); br.rotation.z = 0.18 * x; inner.add(br);
+      const bl = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), skinDeep); bl.scale.set(1.2, 0.7, 0.3); bl.position.set(0.185 * x, 1.5, 0.245); inner.add(bl);
+    }
+    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.012, 0.02), eyeM); mouth.position.set(0, 1.47, 0.292); inner.add(mouth);
+  }
   // legs: pivot at the hip, sole touches y = 0 when straight
   const legGeo = new THREE.CapsuleGeometry(0.1, 0.26, 3, 8), footGeo = new THREE.BoxGeometry(0.18, 0.09, 0.3);
   const legs = [-1, 1].map((s) => {
@@ -823,7 +835,7 @@ function startNight(n) {
   clearEntities();
   for (const l of sim.lanterns) ents.lanterns.set(l.id, makeLantern(l));
   for (const c of sim.charms) ents.charms.set(c.id, makeCharm(c));
-  yaw = 0; timeAcc = 0; uiPaused = false; lastSecBeep = -1;
+  yaw = Number(params.get('yaw')) || 0; // ?yaw=180 views Mây from the front (debug) timeAcc = 0; uiPaused = false; lastSecBeep = -1;
   hideScreen(); screen = 'play';
   $('hud').classList.remove('hidden'); $('help').classList.remove('hidden');
   buildMoteBar();

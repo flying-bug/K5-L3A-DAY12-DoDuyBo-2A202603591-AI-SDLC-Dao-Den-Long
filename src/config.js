@@ -96,4 +96,17 @@ export const WORLD = {
   ram_radius: 1.8, // riding a buffalo: a shade this close to a moving Mây is stunned instead of hurting her
   ram_stun_ticks: 120,
   ram_min_speed: 2,
+  // fox mode (hero 2): shades that meet merge and grow tails (1..max_tails); every extra tail makes them faster and bigger
+  merge_radius: 1.4,
+  max_tails: 9,
+  tail_speed_per: 0.07,
+  tail_hit_per: 0.05,
+  tail_stun_per: 0.2, // stun lasts 1 / (1 + 0.2 * extra tails) as long
+  // a nine-tailed fox throws a slow rolling snowball at Mây; touching it kills her
+  snow_cd_ticks: 540,
+  snow_windup: 45,
+  snow_speed: 3.5,
+  snow_range: 20,
+  snow_r: 1.2,
+  snow_detect: 18,
 };

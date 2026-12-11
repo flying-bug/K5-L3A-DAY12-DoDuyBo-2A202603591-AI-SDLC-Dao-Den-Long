@@ -794,3 +794,31 @@ test('buffalo: riding it and running into a shade stuns the shade instead of hur
   assert.equal(events(r, 'ram').length, 0);
   assert.equal(events(r, 'player_hit').length > 0, true, 'a horse takes the hit');
 });
+
+test('fox mode: touching shades merge and gain tails (max 9); more tails = faster; a 9-tailed fox cannot be rammed and bites the buffalo', () => {
+  const sc = { ...base, fox: true, player: { pos: [0, 0, -30], flames: 9 }, shades: [{ id: 'S1', pos: [20, 0, 0], state: 'wander' }, { id: 'S2', pos: [20.5, 0, 0], state: 'wander' }, { id: 'S3', pos: [20.2, 0, 0.4], state: 'wander' }] };
+  let r = run({ scenario: sc, ticks: 5 });
+  assert.equal(r.snap(5).shades.length, 1);
+  assert.equal(r.snap(5).shades[0].tails, 3);
+  assert.equal(events(r, 'fox_merge').length, 2);
+  // without fox mode nothing merges
+  assert.equal(run({ scenario: { ...sc, fox: false }, ticks: 5 }).snap(5).shades.length, 3);
+  // nine tails: ram does not stun, the fox bites
+  const nine = { ...base, fox: true, pet: 'buffalo', player: { flames: 3 }, shades: Array.from({ length: 9 }, (_, i) => ({ id: `S${i + 1}`, pos: [0, 0, 4 + i * 0.1], state: 'wander' })) };
+  r = run({ scenario: nine, ticks: 150, inputs: frames({ tick: 0, mount: true }, { tick: 1, mount: false, move: [0, 1] }) });
+  assert.equal(events(r, 'ram').length, 0, 'cannot ram a nine-tailed fox');
+  assert.equal(events(r, 'fox_bite').length >= 1, true);
+});
+
+test('nine-tailed fox: winds up, rolls a slow snowball at Mây, and touching it ends the night', () => {
+  const sc = { ...base, fox: true, player: { pos: [0, 0, 0], flames: 3 }, shades: [{ id: 'S1', pos: [0, 0, 16], state: 'chase', tails: 9 }] };
+  const r = run({ scenario: sc, ticks: 900, extra: ['--snapshot-every', '1'], inputs: frames({ tick: 0, move: [0, 0] }) });
+  assert.equal(events(r, 'snow_charge').length >= 1, true);
+  assert.equal(events(r, 'snowball').length >= 1, true);
+  const hit = events(r, 'player_hit').find((e) => e.data.by === 'snowball');
+  assert.ok(hit, 'a standing target is hit');
+  assert.deepEqual(events(r, 'game_over')[0].data, { result: 'lost', reason: 'no_flames' });
+  // sidestepping lets it pass: Mây runs sideways and the ball never connects
+  const r2 = run({ scenario: { ...sc, player: { pos: [0, 0, 0], flames: 99 }, shades: [{ id: 'S1', pos: [0, 0, 16], state: 'chase', tails: 9 }] }, ticks: 600, inputs: frames({ tick: 0, move: [1, 0] }) });
+  assert.equal(events(r2, 'player_hit').filter((e) => e.data.by === 'snowball').length, 0);
+});
