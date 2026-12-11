@@ -178,8 +178,18 @@ const look = { hero: 'may', pet: 'horse' };
 try { Object.assign(look, JSON.parse(localStorage.getItem('ddl_look') || '{}')); } catch { /* keep defaults */ }
 { const q = new URLSearchParams(location.search); if (q.get('hero')) look.hero = q.get('hero'); if (q.get('pet')) look.pet = q.get('pet'); } // ?hero=bach&pet=pig for quick previews
 if (!['may', 'bach'].includes(look.hero)) look.hero = 'may';
-if (!['horse', 'pig'].includes(look.pet)) look.pet = 'horse';
-const PETS = { horse: { name: 'ngựa', ride: 0.85 }, pig: { name: 'heo', ride: 0.55 } };
+if (!['horse', 'pig', 'buffalo'].includes(look.pet)) look.pet = 'horse';
+function heartGeo(size, depth) { // flat heart, centred, facing +z
+  const h = new THREE.Shape();
+  h.moveTo(0.25, 0.25); h.bezierCurveTo(0.25, 0.25, 0.2, 0, 0, 0); h.bezierCurveTo(-0.3, 0, -0.3, 0.35, -0.3, 0.35);
+  h.bezierCurveTo(-0.3, 0.55, -0.1, 0.77, 0.25, 0.95); h.bezierCurveTo(0.6, 0.77, 0.8, 0.55, 0.8, 0.35);
+  h.bezierCurveTo(0.8, 0.35, 0.8, 0, 0.5, 0); h.bezierCurveTo(0.35, 0, 0.25, 0.25, 0.25, 0.25);
+  const g = new THREE.ExtrudeGeometry(h, { depth, bevelEnabled: false });
+  g.translate(-0.25, -0.47, -depth / 2); g.scale(size, -size, size); // the shape is drawn point-up, flip it
+  return g;
+}
+const heartMat = (c) => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide, fog: false });
+const PETS = { horse: { name: 'ngựa', ride: 0.85 }, pig: { name: 'heo', ride: 0.55 }, buffalo: { name: 'trâu', ride: 0.95 } };
 function makePlayer() {
   const alt = look.hero === 'bach';
   const g = new THREE.Group();
@@ -222,9 +232,16 @@ function makePlayer() {
     const p = new THREE.Group(); p.position.set(0.09 * s, 1.32, -0.3);
     p.add(new THREE.Mesh(tailGeo, scarfMat)); p.visible = !alt; inner.add(p); return p;
   });
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.5, 6), mat(C.wood)); pole.position.set(0.5, 1.3, 0.25);
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 12), basic(C.lamp)); lamp.position.set(0.5, 2.1, 0.25);
-  const light = new THREE.PointLight(C.lamp, 1.6, 14, 1.5); light.position.copy(lamp.position);
+  let pole, lamp;
+  if (alt) { // no torch: a glowing heart orb floats above the raised hand
+    pole = new THREE.Group();
+    lamp = new THREE.Group(); lamp.position.set(0.5, 1.75, 0.3);
+    lamp.add(new THREE.Mesh(heartGeo(0.34, 0.12), heartMat(0xff5c8a)), new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 12), glowMat(0xff9ab8, 0.35)));
+  } else {
+    pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.5, 6), mat(C.wood)); pole.position.set(0.5, 1.3, 0.25);
+    lamp = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 12), basic(C.lamp)); lamp.position.set(0.5, 2.1, 0.25);
+  }
+  const light = new THREE.PointLight(alt ? 0xff6f9c : C.lamp, 1.6, 14, 1.5); light.position.copy(lamp.position);
   inner.add(pole, lamp, light);
   g.userData = { light, lamp, inner, legs, arms, tails, phase: 0, spd: 0, last: null, ghostT: 0 };
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
@@ -357,10 +374,36 @@ function makePig() {
   scene.add(g);
   return g;
 }
-function makePet() { return look.pet === 'pig' ? makePig() : makeHorse(); }
+function makeBuffalo() { // dark grey, heavy, with swept-back horns
+  const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
+  const hide = mat(0x4a4a52), light = mat(0x6b6b74), horn = mat(0xe8dcc0), dark = mat(0x22222a);
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.46, 0.85, 4, 10), hide); body.rotation.x = Math.PI / 2; body.position.y = 1.0;
+  const hump = new THREE.Mesh(new THREE.SphereGeometry(0.4, 10, 8), hide); hump.position.set(0, 1.4, 0.3);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.4, 0.55), light); head.position.set(0, 1.0, 1.12); head.rotation.x = 0.25;
+  const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.26, 0.2), dark); muzzle.position.set(0, 0.86, 1.4);
+  const hornGeo = new THREE.CapsuleGeometry(0.05, 0.62, 3, 6);
+  const horns = [-1, 1].map((x) => { const h = new THREE.Mesh(hornGeo, horn); h.position.set(0.42 * x, 1.2, 1.02); h.rotation.set(0.2, 0, -1.35 * x); return h; });
+  const eyes = [-1, 1].map((x) => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 6), basic(0x111111)); e.position.set(0.2 * x, 1.1, 1.3); return e; });
+  const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.6, 3, 6), dark); tail.position.set(0, 0.95, -0.95); tail.rotation.x = -0.4;
+  inner.add(body, hump, head, muzzle, ...horns, ...eyes, tail);
+  const legGeo = new THREE.CapsuleGeometry(0.11, 0.5, 3, 6); legGeo.translate(0, -0.36, 0);
+  const legs = [[-1, 1], [1, -1], [-1, -1], [1, 1]].map(([x, z]) => {
+    const h = new THREE.Group(); h.position.set(0.26 * x, 0.72, 0.5 * z);
+    const hoof = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.08, 0.22), dark); hoof.position.set(0, -0.7, 0.02);
+    h.add(new THREE.Mesh(legGeo, hide), hoof); inner.add(h); return h;
+  });
+  g.userData = { inner, legs, tail, phase: 0, last: null, face: 0 };
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  scene.add(g);
+  return g;
+}
+function makePet() { return look.pet === 'pig' ? makePig() : look.pet === 'buffalo' ? makeBuffalo() : makeHorse(); }
 function applyLook() {
   const lbl = document.querySelector('#tbtns [data-t=mount]'); if (lbl) lbl.textContent = PETS[look.pet].name[0].toUpperCase() + PETS[look.pet].name.slice(1);
+  applyPalette();
   if (!ents.player) return;
+  disposeGroup(ents.motes); disposeGroup(ents.halos); makeMotes();
+  if (shadeInst) { for (const m of [shadeInst.body, shadeInst.outline, shadeInst.legs, shadeInst.eyes]) disposeGroup(m); makeShadeInst(); applyPalette(); }
   disposeGroup(ents.player); disposeGroup(ents.horse);
   ents.horse = makePet(); ents.player = makePlayer();
 }
@@ -467,6 +510,15 @@ function mergeGeos(parts) {
 }
 function wolfParts(k) { // k > 1 inflates every part around its own centre (for the outline shell)
   const s = (x, y, z) => [x * k, y * k, z * k];
+  if (look.hero === 'bach') return [ // white fox: slim body, pointy snout, tall ears, big fluffy tail
+    { geo: new THREE.CapsuleGeometry(0.24, 0.7, 2, 7), at: [0, -0.3, -0.05], rot: [Math.PI / 2, 0, 0], scale: s(0.95, 1, 1) },
+    { geo: new THREE.IcosahedronGeometry(0.3, 0), at: [0, -0.2, 0.36], scale: s(0.9, 1, 1) },
+    { geo: new THREE.IcosahedronGeometry(0.24, 0), at: [0, 0.1, 0.72], scale: s(1, 0.9, 1.1) },
+    { geo: new THREE.CylinderGeometry(0.03, 0.12, 0.38, 5, 1, true), at: [0, 0.03, 1.02], rot: [Math.PI / 2, 0, 0], scale: s(1, 1, 1) },
+    { geo: new THREE.ConeGeometry(0.11, 0.4, 4, 1, true), at: [0.13, 0.46, 0.66], rot: [-0.15, 0, -0.2], scale: s(1, 1, 1) },
+    { geo: new THREE.ConeGeometry(0.11, 0.4, 4, 1, true), at: [-0.13, 0.46, 0.66], rot: [-0.15, 0, 0.2], scale: s(1, 1, 1) },
+    { geo: new THREE.CapsuleGeometry(0.19, 0.5, 2, 6), at: [0, -0.02, -0.88], rot: [-1.05, 0, 0], scale: s(1, 1, 1) },
+  ];
   return [
     // low segment counts on purpose: 200 of them are drawn in the benchmark scene (~1/3 of the triangles of a smooth build)
     { geo: new THREE.CapsuleGeometry(0.3, 0.85, 2, 7), at: [0, -0.3, -0.05], rot: [Math.PI / 2, 0, 0], scale: s(0.95, 1, 1) }, // body
@@ -497,8 +549,9 @@ function makeShadeInst() {
 }
 function applyPalette() {
   pal.danger = settings.cb ? '#FFFFFF' : '#FF5A5F';
-  pal.outline = settings.cb ? 0x00b3ff : 0x7a3cff;
-  pal.eye = settings.cb ? 0x00b3ff : 0xf5f1e6;
+  const fox = look.hero === 'bach'; // white fox: pink glow, dark eyes
+  pal.outline = settings.cb ? 0x00b3ff : fox ? 0xff9ab8 : 0x7a3cff;
+  pal.eye = settings.cb ? 0x00b3ff : fox ? 0x2a1a14 : 0xf5f1e6;
   pal.icon = settings.cb ? '⚠ ' : '';
   document.documentElement.style.setProperty('--danger', pal.danger);
   document.body.classList.toggle('cb', !!settings.cb);
@@ -529,8 +582,9 @@ function makeCharm(c) {
 }
 const MAXM = 128; // the benchmark scene has 100 motes (gameplay never exceeds 30)
 function makeMotes() {
-  ents.motes = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 8, 8), basic(C.moteCore, { fog: false }), MAXM);
-  ents.halos = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 8, 8), glowMat(C.moteHalo, 0.28), MAXM);
+  const hearts = look.hero === 'bach'; // the white-haired boy collects hearts instead of fireflies
+  ents.motes = new THREE.InstancedMesh(hearts ? heartGeo(0.42, 0.14) : new THREE.SphereGeometry(0.16, 8, 8), hearts ? heartMat(0xff5c8a) : basic(C.moteCore, { fog: false }), MAXM);
+  ents.halos = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 8, 8), glowMat(hearts ? 0xff9ab8 : C.moteHalo, 0.28), MAXM);
   ents.motes.frustumCulled = ents.halos.frustumCulled = false;
   scene.add(ents.motes, ents.halos);
 }
@@ -733,7 +787,7 @@ function showCharacter(back) {
   const opt = (kind, id, label) => `<button class="tab" data-k="${kind}" data-v="${id}">${label}</button>`;
   show(`<h2>Nhân vật & thú cưng</h2>
     <p>Nhân vật</p><div class="tabs">${opt('hero', 'may', 'Mây (nón lá)')}${opt('hero', 'bach', 'Bé tóc trắng')}</div>
-    <p>Thú cưng (cưỡi để chạy nhanh)</p><div class="tabs">${opt('pet', 'horse', 'Ngựa')}${opt('pet', 'pig', 'Heo')}</div>
+    <p>Thú cưng (cưỡi để chạy nhanh)</p><div class="tabs">${opt('pet', 'horse', 'Ngựa')}${opt('pet', 'pig', 'Heo')}${opt('pet', 'buffalo', 'Trâu (húc choáng sói)')}</div>
     <div class="btns">${btn('b-back', 'Quay lại')}</div>`);
   const mark = () => overlay.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', look[t.dataset.k] === t.dataset.v));
   overlay.querySelectorAll('.tab').forEach((t) => { t.onclick = () => { look[t.dataset.k] = t.dataset.v; try { localStorage.setItem('ddl_look', JSON.stringify(look)); } catch { /* ignore */ } applyLook(); mark(); }; });
@@ -763,7 +817,7 @@ function startNight(n) {
   stopAttract();
   audio.unlock(); audio.startMusic();
   nightNo = n;
-  sim = new Sim({ seed: runSeed + n, night: n });
+  sim = new Sim({ seed: runSeed + n, night: n, scenario: { pet: look.pet } });
   buildLevel(n);
   clearEntities();
   for (const l of sim.lanterns) ents.lanterns.set(l.id, makeLantern(l));
@@ -958,6 +1012,7 @@ function handleEvents(evs) {
       case 'shade_spawned': newShadeCue(e.data.id); break;
       case 'lantern_lit': audio.sfx.light(); break;
       case 'pulse': audio.sfx.pulse(); spawnPulse(); break;
+      case 'ram': audio.sfx.hit(); spawnPulse(); shakeT = 0.3; break;
       case 'player_hit': (e.data.by === 'fall' ? audio.sfx.fall : audio.sfx.hit)(); hitFx(); break;
       case 'dash': audio.sfx.dash(); dashBurst(); break;
       case 'charm_picked': audio.sfx.charm(); break;
@@ -1048,7 +1103,7 @@ function render(dt, t) {
     const bob = 0.75 + Math.sin(t * 3 + i) * 0.12;
     tmpV.set(m.pos[0], m.pos[1] + bob, m.pos[2]);
     const fade = m.kind === 'dropped' && m.ttl < 90 && Math.floor(t * 8) % 2 === 0 ? 0.4 : 1;
-    tmpM.compose(tmpV, tmpQ, tmpS.set(fade, fade, fade)); ents.motes.setMatrixAt(i, tmpM);
+    tmpM.compose(tmpV, look.hero === 'bach' ? camera.quaternion : tmpQ, tmpS.set(fade, fade, fade)); ents.motes.setMatrixAt(i, tmpM); // hearts face the camera
     tmpM.compose(tmpV, tmpQ, tmpS.set(fade, fade, fade)); ents.halos.setMatrixAt(i, tmpM);
   });
   ents.motes.count = ents.halos.count = ms.length;
@@ -1081,7 +1136,7 @@ function render(dt, t) {
       shTmp.scale.setScalar(sh.state === 'spawning' ? 0.4 : 1);
       shTmp.updateMatrix();
       shadeInst.body.setMatrixAt(i, shTmp.matrix); shadeInst.outline.setMatrixAt(i, shTmp.matrix);
-      shCol.setHex(stunned ? C.stun : C.shade);
+      shCol.setHex(look.hero === 'bach' ? (stunned ? 0xb9bfd8 : 0xffffff) : stunned ? C.stun : C.shade);
       shadeInst.body.setColorAt(i, shCol);
       for (let k = 0; k < 4; k++) {
         // diagonal pairs move together: front-right with back-left

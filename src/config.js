@@ -92,4 +92,8 @@ export const WORLD = {
   horse_follow_speed: 8,
   horse_follow_dist: 3, // the pet keeps this far from Mây
   mount_radius: 3.5,
+  buffalo_speed_mult: 1.4, // a buffalo is slower than a horse but rams
+  ram_radius: 1.8, // riding a buffalo: a shade this close to a moving Mây is stunned instead of hurting her
+  ram_stun_ticks: 120,
+  ram_min_speed: 2,
 };

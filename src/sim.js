@@ -35,6 +35,7 @@ export class Sim {
     this.L = NIGHTS[night];
     if (!this.L) throw new Error(`unknown night ${night}`);
     this.night = night;
+    this.pet = scenario.pet ?? 'horse'; // 'horse' | 'pig' | 'buffalo' (only the buffalo rams)
     this.rng = mulberry32(seed);
     this.tick = 0; // all steps, including paused ones
     this.simTick = 0; // gameplay steps only
@@ -276,7 +277,7 @@ export class Sim {
     this._moveDrifters();
 
     // 9. touches
-    if (P.fall === 0 && !this.bench) { this._drifterTouch(); this._shadeTouch(); }
+    if (P.fall === 0 && !this.bench) { this._ram(); this._drifterTouch(); this._shadeTouch(); }
 
     // 10. scheduled spawns
     if (!this.bench) this._spawns(t);
@@ -353,7 +354,7 @@ export class Sim {
     const dashing = P.dashLeft > 0;
     if (dashing) { vx = P.dashDir[0] * T.dash_speed; vz = P.dashDir[1] * T.dash_speed; P.dashLeft -= 1; }
     else if (P.launched) { vx = P.launchV[0]; vz = P.launchV[1]; }
-    else { const sp = (P.charm > 0 ? W.charm_speed : T.player_speed) * (P.mounted ? W.horse_speed_mult : 1); vx = wx * sp; vz = wz * sp; }
+    else { const sp = (P.charm > 0 ? W.charm_speed : T.player_speed) * (P.mounted ? (this.pet === 'buffalo' ? W.buffalo_speed_mult : W.horse_speed_mult) : 1); vx = wx * sp; vz = wz * sp; }
     let ex = 0, ez = 0;
     if (this.wind.active) {
       const a = (this.wind.dir * Math.PI) / 180;
@@ -496,6 +497,23 @@ export class Sim {
       s.expel -= 1;
       if (Math.hypot(s.pos[0] - l.pos[0], s.pos[2] - l.pos[2]) >= T.safe_radius - 1e-9) s.expel = 0;
     }
+  }
+
+  _ram() {
+    const P = this.player;
+    if (!P.mounted || this.pet !== 'buffalo' || Math.hypot(P.vel[0], P.vel[2]) < W.ram_min_speed) return;
+    const ids = [];
+    for (const s of this.shades) {
+      if (s.state !== 'wander' && s.state !== 'chase' && s.state !== 'drain') continue;
+      if (d2(s.pos, P.pos) > W.ram_radius || Math.abs(P.pos[1] - (s.pos[1] - W.shade_center_y)) > W.mote_hit_height) continue;
+      let dx = s.pos[0] - P.pos[0], dz = s.pos[2] - P.pos[2];
+      const d = Math.hypot(dx, dz);
+      if (d < 1e-9) { dx = P.face[0]; dz = P.face[1]; } else { dx /= d; dz /= d; }
+      this.score += s.state === 'drain' ? T.score.per_stun_drain : T.score.per_stun;
+      s.state = 'stunned'; s.stun = W.ram_stun_ticks; s.pushLeft = W.stun_push_ticks; s.pushDir = [dx, dz]; s.recoilLeft = 0;
+      ids.push(s.id);
+    }
+    if (ids.length) this._emit('ram', { stunned_ids: ids });
   }
 
   _pulse() {

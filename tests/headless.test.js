@@ -223,11 +223,11 @@ test('bad inputs/scenario/args -> exit code 2', () => {
 
 // ====================== Part B: Ticket-02 features ======================
 
-test('spawn schedules: shades at tick 900 (x2) then every 8/7/6 s, capped; spawning -> wander next tick; ids S1..', () => {
-  const cfg = [[1, [900, 900, 1380, 1860, 2340, 2820], 6], [2, [900, 900, 1320, 1740, 2160, 2580, 3000, 3420], 8], [3, [900, 900, 1260, 1620, 1980, 2340, 2700, 3060, 3420, 3780], 10]];
+test('spawn schedules: shades at tick 900 (x2) then every 5.5/5/4.5 s, capped; spawning -> wander next tick; ids S1..', () => {
+  const cfg = [[1, [900, 900, 1230, 1560, 1890, 2220], 9], [2, [900, 900, 1200, 1500, 1800, 2100, 2400, 2700], 12], [3, [900, 900, 1170, 1440, 1710, 1980, 2250, 2520, 2790, 3060], 15]];
   for (const [night, ticks, max] of cfg) {
     const sc = { ...base, random_shades: true, player: { flames: 99 } };
-    const r = run({ scenario: sc, night, ticks: ticks.at(-1) + 400, extra: ['--snapshot-every', '1'] });
+    const r = run({ scenario: sc, night, ticks: ticks.at(-1) + 100, extra: ['--snapshot-every', '1'] });
     const sp = events(r, 'shade_spawned');
     assert.deepEqual(sp.map((e) => e.tick), ticks, `night ${night}`);
     assert.deepEqual(sp.map((e) => e.data.id), ticks.map((_, i) => `S${i + 1}`));
@@ -236,9 +236,9 @@ test('spawn schedules: shades at tick 900 (x2) then every 8/7/6 s, capped; spawn
     assert.notEqual(r.snap(901).shades[0].state, 'spawning');
     for (const s of r.snap(900).shades) assert.ok(Math.hypot(s.pos[0], s.pos[2]) >= 15 || night === 2);
   }
-  // cap: night 1 never exceeds 6 even much later
+  // cap: night 1 never exceeds 9 even much later
   const r = run({ scenario: { ...base, random_shades: true, player: { flames: 99 } }, night: 1, ticks: 4000 });
-  assert.equal(events(r, 'shade_spawned').length, 6);
+  assert.equal(events(r, 'shade_spawned').length, 9);
 });
 
 test('mote spawns: 20 distinct start points, +1 every 240 ticks to the cap 30, skip when no free point', () => {
@@ -781,4 +781,16 @@ test('horse: follows Mây, mounting needs to be near, riding is x1.6, a shade hi
   const sc = { ...base, player: { carried: 0, flames: 3 }, shades: [{ id: 'S1', pos: [3, 0, 0] }] };
   r = run({ scenario: sc, ticks: 200, inputs: frames({ tick: 0, mount: true }, { tick: 1, mount: false }) });
   assert.equal(events(r, 'player_hit').length > 0 ? r.snap(200).player.mounted : false, false);
+});
+
+test('buffalo: riding it and running into a shade stuns the shade instead of hurting Mây; a horse does not', () => {
+  const sc = (pet) => ({ ...base, pet, player: { flames: 3 }, shades: [{ id: 'S1', pos: [0, 0, 4], state: 'wander' }] });
+  const inputs = frames({ tick: 0, mount: true }, { tick: 1, mount: false, move: [0, 1] });
+  let r = run({ scenario: sc('buffalo'), ticks: 120, inputs });
+  assert.equal(events(r, 'ram').length >= 1, true);
+  assert.equal(events(r, 'player_hit').length, 0);
+  assert.ok(r.snap(120).player.flames === 3);
+  r = run({ scenario: sc('horse'), ticks: 120, inputs });
+  assert.equal(events(r, 'ram').length, 0);
+  assert.equal(events(r, 'player_hit').length > 0, true, 'a horse takes the hit');
 });
