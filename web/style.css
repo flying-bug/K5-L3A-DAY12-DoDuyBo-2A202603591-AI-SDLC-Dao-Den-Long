@@ -193,3 +193,15 @@ kbd{display:inline-block;min-width:1.4em;padding:0 6px;margin:0 1px;border:1px s
 #nametag{position:fixed;left:0;top:0;pointer-events:none;z-index:5;font-weight:700;font-size:calc(16px * var(--u));color:var(--core);text-shadow:0 1px 3px #000,0 0 8px #000;white-space:nowrap}
 .namerow{display:flex;gap:10px;align-items:center;margin:10px 0 2px;font-size:calc(18px * var(--u))}
 .namerow input{font:inherit;padding:6px 10px;border-radius:8px;border:2px solid var(--gold);background:#0E1430cc;color:var(--text);width:9em}
+
+/* touch buttons, Wild Rift style: one big primary button (Thắp) bottom-right, the other skills on an arc around it */
+body.touch #tbtns{position:absolute;inset:0;display:block;pointer-events:none}
+body.touch #tbtns .tb{position:absolute;pointer-events:auto;width:58px;height:58px;font-size:13px;grid-column:auto}
+body.touch #tbtns .tb[data-t=interact]{width:96px;height:96px;font-size:20px;background:#C8102Ecc;right:calc(20px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom))}
+body.touch #tbtns .tb[data-t=dash]{right:calc(157px + env(safe-area-inset-right));bottom:calc(41px + env(safe-area-inset-bottom))}
+body.touch #tbtns .tb[data-t=jump]{right:calc(138px + env(safe-area-inset-right));bottom:calc(105px + env(safe-area-inset-bottom))}
+body.touch #tbtns .tb[data-t=pulse]{right:calc(87px + env(safe-area-inset-right));bottom:calc(149px + env(safe-area-inset-bottom))}
+body.touch #tbtns .tb[data-t=mount]{right:calc(21px + env(safe-area-inset-right));bottom:calc(158px + env(safe-area-inset-bottom))}
+body.touch #tbtns .tb.down{background:var(--lamp);color:#0E1430}
+body.touch #tbtns .tb.big{background:#1B2350cc}
+body.touch #tbtns .tb.down,body.touch #tbtns .tb.big.down{background:var(--lamp);color:#0E1430}

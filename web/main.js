@@ -173,17 +173,32 @@ function scarfTexture() {
 }
 
 // Mây: legs, arms and scarf tails hang from pivots so render() can animate a walk cycle (display only, no rules)
+// chosen look (display only; the rules are the same): hero 'may' | 'bach' (white-haired boy), pet 'horse' | 'pig'
+const look = { hero: 'may', pet: 'horse' };
+try { Object.assign(look, JSON.parse(localStorage.getItem('ddl_look') || '{}')); } catch { /* keep defaults */ }
+{ const q = new URLSearchParams(location.search); if (q.get('hero')) look.hero = q.get('hero'); if (q.get('pet')) look.pet = q.get('pet'); } // ?hero=bach&pet=pig for quick previews
+if (!['may', 'bach'].includes(look.hero)) look.hero = 'may';
+if (!['horse', 'pig'].includes(look.pet)) look.pet = 'horse';
+const PETS = { horse: { name: 'ngựa', ride: 0.85 }, pig: { name: 'heo', ride: 0.55 } };
 function makePlayer() {
+  const alt = look.hero === 'bach';
   const g = new THREE.Group();
   const inner = new THREE.Group(); // lean / bob happen here so the outer group stays on the sim position
   g.add(inner);
-  const skin = mat(0xe9c9a0), pants = mat(0x3b3f6b), sandal = mat(C.wood), shirt = mat(C.shirt);
-  const scarfMat = mat(0xffffff, { map: scarfTexture() });
+  const skin = mat(0xe9c9a0), pants = mat(alt ? 0x2f56b8 : 0x3b3f6b), sandal = mat(alt ? 0xf2e3c4 : C.wood), shirt = mat(alt ? 0xffffff : C.shirt);
+  const scarfMat = alt ? mat(0xffffff) : mat(0xffffff, { map: scarfTexture() });
   const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.36, 0.42, 4, 10), shirt); body.position.y = 0.98;
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 12), skin); head.position.y = 1.55;
-  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.85, 0.55, 18), mat(C.sand)); hat.position.y = 1.95;
+  let hat = new THREE.Mesh(new THREE.ConeGeometry(0.85, 0.55, 18), mat(C.sand)); hat.position.y = 1.95;
+  if (alt) { // white-haired boy: a tuft of hair instead of the conical hat
+    const hairM = mat(0xf6f1e4);
+    hat = new THREE.Group(); hat.position.y = 1.62;
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.37, 14, 12), hairM); cap.scale.set(1, 0.95, 1.05); hat.add(cap);
+    for (const [x, z, r] of [[-0.3, 0.1, 0.5], [0.3, 0.1, -0.5], [0, -0.32, 0], [0, 0.34, 0.2]]) { const t = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.32, 6), hairM); t.position.set(x, 0.08, z); t.rotation.z = r; hat.add(t); }
+  }
   const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.09, 8, 16), scarfMat); scarf.rotation.x = Math.PI / 2; scarf.position.y = 1.3;
   inner.add(body, head, hat, scarf);
+  if (alt) { const eyeM = basic(0x2a1a14); for (const x of [-0.11, 0.11]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 6), eyeM); e.position.set(x, 1.57, 0.28); inner.add(e); } }
   // legs: pivot at the hip, sole touches y = 0 when straight
   const legGeo = new THREE.CapsuleGeometry(0.1, 0.26, 3, 8), footGeo = new THREE.BoxGeometry(0.18, 0.09, 0.3);
   const legs = [-1, 1].map((s) => {
@@ -205,7 +220,7 @@ function makePlayer() {
   const tailGeo = new THREE.BoxGeometry(0.14, 0.5, 0.03); tailGeo.translate(0, -0.25, 0);
   const tails = [-1, 1].map((s) => {
     const p = new THREE.Group(); p.position.set(0.09 * s, 1.32, -0.3);
-    p.add(new THREE.Mesh(tailGeo, scarfMat)); inner.add(p); return p;
+    p.add(new THREE.Mesh(tailGeo, scarfMat)); p.visible = !alt; inner.add(p); return p;
   });
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.5, 6), mat(C.wood)); pole.position.set(0.5, 1.3, 0.25);
   const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 12), basic(C.lamp)); lamp.position.set(0.5, 2.1, 0.25);
@@ -320,6 +335,35 @@ function animatePlayer(dt, t, P, pg) {
   u.tails.forEach((tl, i) => { tl.rotation.x = flow + Math.sin(t * (10 + u.spd) + i * 1.7) * (0.08 + u.spd * 0.012); tl.rotation.z = (i ? 1 : -1) * 0.12; });
 }
 // Pet horse: simple low-poly body, legs swing with its speed (display only, the rules live in sim.js)
+function makePig() {
+  const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
+  const skin = mat(0xf2a7b8), deep = mat(0xe98aa0), dark = mat(0x3b2418);
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 0.55, 4, 10), skin); body.rotation.x = Math.PI / 2; body.position.y = 0.66;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.31, 12, 10), skin); head.position.set(0, 0.8, 0.7);
+  const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.14, 12), deep); snout.rotation.x = Math.PI / 2; snout.position.set(0, 0.74, 0.99);
+  const nostrils = [-1, 1].map((x) => { const n = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 6), basic(0x3b2418)); n.position.set(0.05 * x, 0.75, 1.07); return n; });
+  const eyes = [-1, 1].map((x) => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 6), basic(0x111111)); e.position.set(0.14 * x, 0.9, 0.93); return e; });
+  const ears = [-1, 1].map((x) => { const e = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.2, 6), deep); e.position.set(0.2 * x, 1.1, 0.68); e.rotation.z = -0.5 * x; return e; });
+  const tail = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.025, 6, 10), deep); tail.position.set(0, 0.78, -0.72);
+  inner.add(body, head, snout, ...nostrils, ...eyes, ...ears, tail);
+  const legGeo = new THREE.CapsuleGeometry(0.09, 0.18, 3, 6); legGeo.translate(0, -0.2, 0);
+  const legs = [[-1, 1], [1, -1], [-1, -1], [1, 1]].map(([x, z]) => {
+    const h = new THREE.Group(); h.position.set(0.22 * x, 0.42, 0.3 * z);
+    const hoof = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.07, 0.17), dark); hoof.position.set(0, -0.4, 0.01);
+    h.add(new THREE.Mesh(legGeo, skin), hoof); inner.add(h); return h;
+  });
+  g.userData = { inner, legs, tail, phase: 0, last: null, face: 0 };
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  scene.add(g);
+  return g;
+}
+function makePet() { return look.pet === 'pig' ? makePig() : makeHorse(); }
+function applyLook() {
+  const lbl = document.querySelector('#tbtns [data-t=mount]'); if (lbl) lbl.textContent = PETS[look.pet].name[0].toUpperCase() + PETS[look.pet].name.slice(1);
+  if (!ents.player) return;
+  disposeGroup(ents.player); disposeGroup(ents.horse);
+  ents.horse = makePet(); ents.player = makePlayer();
+}
 function makeHorse() {
   const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
   const coat = mat(0xa8683f), dark = mat(0x3b2418), pale = mat(0xf2e3c4);
@@ -532,7 +576,7 @@ function showMenu() {
       <h1 class="title"><span>Đảo</span><span>Đèn Lồng</span></h1>
       <p class="quote">Đêm nay sương đen đã nuốt hết ánh sáng của đảo.</p>
       <label class="namerow">Tên nhân vật <input id="hero-name" maxlength="12" autocomplete="off" spellcheck="false" value="${esc(heroName)}"></label><div id="hero-msg" class="warn"></div>
-      <div class="btns menu-btns">${btn('b-play', 'Bắt đầu chơi')}${btn('b-howto', 'Hướng dẫn')}${btn('b-lb', 'Bảng xếp hạng')}${btn('b-set', 'Cài đặt')}</div>
+      <div class="btns menu-btns">${btn('b-play', 'Bắt đầu chơi')}${btn('b-howto', 'Hướng dẫn')}${btn('b-char', 'Nhân vật & thú cưng')}${btn('b-lb', 'Bảng xếp hạng')}${btn('b-set', 'Cài đặt')}</div>
     </div>
     <div class="menu-foot">v1.0.0 · ${TOUCH ? 'Joystick để đi · nút bên phải để nhảy, lướt, thắp' : 'WASD đi · Space nhảy · Shift lướt · E thắp · F tỏa sáng'}</div>`);
   overlay.className = 'overlay menu-screen';
@@ -543,6 +587,7 @@ function showMenu() {
     totalScore = 0; nightsWon = 0; runSeed = (Math.random() * 1e9) | 0; showIntro(1);
   });
   on('b-howto', () => showHowTo(showMenu));
+  on('b-char', () => showCharacter(showMenu));
   on('b-lb', () => showLeaderboard(showMenu));
   on('b-set', () => showSettings(showMenu));
   focusFirst();
@@ -567,7 +612,7 @@ function showSettings(back) {
   focusFirst();
 }
 function updateHelp() {
-  $('help').textContent = `${keyLabel(binds.up)}${keyLabel(binds.left)}${keyLabel(binds.down)}${keyLabel(binds.right)}: đi · ${keyLabel(binds.jump)}: nhảy · ${keyLabel(binds.dash)}: lướt · ${keyLabel(binds.interact)}: thắp / châm dầu · ${keyLabel(binds.mount)}: ngựa · ${keyLabel(binds.pulse)}: tỏa sáng · kéo chuột / ${keyLabel(binds.camL)},${keyLabel(binds.camR)}: xoay · ${keyLabel(binds.pause)}: tạm dừng`;
+  $('help').textContent = `${keyLabel(binds.up)}${keyLabel(binds.left)}${keyLabel(binds.down)}${keyLabel(binds.right)}: đi · ${keyLabel(binds.jump)}: nhảy · ${keyLabel(binds.dash)}: lướt · ${keyLabel(binds.interact)}: thắp / châm dầu · ${keyLabel(binds.mount)}: ${PETS[look.pet].name} · ${keyLabel(binds.pulse)}: tỏa sáng · kéo chuột / ${keyLabel(binds.camL)},${keyLabel(binds.camR)}: xoay · ${keyLabel(binds.pause)}: tạm dừng`;
   $('cd-dash').querySelector('b').textContent = keyLabel(binds.dash);
   $('cd-pulse').querySelector('b').textContent = keyLabel(binds.pulse);
 }
@@ -628,7 +673,7 @@ function updateNameTag(P) {
   const on = screen === 'play' && P.fall === 0 && !attract.on;
   nameTag.style.display = on ? 'block' : 'none';
   if (!on) return;
-  nameV.set(P.pos[0], P.pos[1] + (P.mounted ? 3.7 : 2.9), P.pos[2]).project(camera);
+  nameV.set(P.pos[0], P.pos[1] + (P.mounted ? 2.9 + PETS[look.pet].ride : 2.9), P.pos[2]).project(camera);
   nameTag.textContent = heroName;
   nameTag.style.transform = `translate(-50%,-100%) translate(${(nameV.x * 0.5 + 0.5) * innerWidth}px,${(-nameV.y * 0.5 + 0.5) * innerHeight}px)`;
 }
@@ -669,7 +714,7 @@ const GUIDE = {
 function controlsHtml() {
   if (TOUCH) return '<b>Joystick</b> trái: đi · vuốt màn hình: xoay camera · nút <b>Nhảy</b>, <b>Lướt</b>, <b>Thắp</b>, <b>Tỏa sáng</b> bên phải · <b>II</b>: tạm dừng';
   const k = (a) => `<kbd>${keyLabel(binds[a])}</kbd>`;
-  return `${k('up')}${k('left')}${k('down')}${k('right')} đi · ${k('jump')} nhảy · ${k('dash')} lướt · ${k('interact')} thắp / châm dầu · ${k('mount')} lên / xuống ngựa (chạy nhanh ×1.6) · ${k('pulse')} tỏa sáng (tốn ${T.pulse_cost} đom đóm, đẩy lùi sói) · kéo chuột / ${k('camL')} ${k('camR')} xoay · ${k('pause')} tạm dừng`;
+  return `${k('up')}${k('left')}${k('down')}${k('right')} đi · ${k('jump')} nhảy · ${k('dash')} lướt · ${k('interact')} thắp / châm dầu · ${k('mount')} lên / xuống ${PETS[look.pet].name} (chạy nhanh ×1.6) · ${k('pulse')} tỏa sáng (tốn ${T.pulse_cost} đom đóm, đẩy lùi sói) · kéo chuột / ${k('camL')} ${k('camR')} xoay · ${k('pause')} tạm dừng`;
 }
 function goalHtml(n) {
   const N = NIGHTS[n].lanterns.length, need = Math.ceil(T.win_ratio * N), secs = T[NIGHTS[n].duration_key];
@@ -683,6 +728,18 @@ function guideCard(n) {
     <h3>Mẹo</h3><p>${g.tip}</p>
     <h3>Điều khiển</h3><p class="ctl">${controlsHtml()}</p>
   </div>`;
+}
+function showCharacter(back) {
+  const opt = (kind, id, label) => `<button class="tab" data-k="${kind}" data-v="${id}">${label}</button>`;
+  show(`<h2>Nhân vật & thú cưng</h2>
+    <p>Nhân vật</p><div class="tabs">${opt('hero', 'may', 'Mây (nón lá)')}${opt('hero', 'bach', 'Bé tóc trắng')}</div>
+    <p>Thú cưng (cưỡi để chạy nhanh)</p><div class="tabs">${opt('pet', 'horse', 'Ngựa')}${opt('pet', 'pig', 'Heo')}</div>
+    <div class="btns">${btn('b-back', 'Quay lại')}</div>`);
+  const mark = () => overlay.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', look[t.dataset.k] === t.dataset.v));
+  overlay.querySelectorAll('.tab').forEach((t) => { t.onclick = () => { look[t.dataset.k] = t.dataset.v; try { localStorage.setItem('ddl_look', JSON.stringify(look)); } catch { /* ignore */ } applyLook(); mark(); }; });
+  mark();
+  on('b-back', back);
+  focusFirst();
 }
 function showHowTo(back) {
   const tabs = [1, 2, 3].map((n) => `<button class="tab" data-n="${n}">Đêm ${n}: ${NIGHTS[n].name}</button>`).join('');
@@ -918,7 +975,7 @@ function spawnPulse() {
 
 // ---------- rendering ----------
 function ensureEntities() {
-  if (!ents.player) { ents.horse = makeHorse(); ents.player = makePlayer(); makeMotes(); makeLeaves(); makeDashFx(); }
+  if (!ents.player) { ents.horse = makePet(); ents.player = makePlayer(); makeMotes(); makeLeaves(); makeDashFx(); }
 }
 const tmpM = new THREE.Matrix4(), tmpV = new THREE.Vector3(), tmpS = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
 const cache = {};
@@ -930,7 +987,7 @@ function render(dt, t) {
   ensureEntities();
   const P = sim.player;
   const pg = ents.player;
-  pg.position.set(P.pos[0], P.pos[1] + (P.mounted ? 0.85 : 0), P.pos[2]);
+  pg.position.set(P.pos[0], P.pos[1] + (P.mounted ? PETS[look.pet].ride : 0), P.pos[2]);
   pg.rotation.y = Math.atan2(P.face[0], P.face[1]);
   ents.horse.visible = P.fall === 0;
   animateHorse(dt, ents.horse, sim.horse, P);
@@ -1398,3 +1455,4 @@ else {
   else showMenu();
   requestAnimationFrame(frame);
 }
+applyLook(); // sets the pet button label for the saved choice
